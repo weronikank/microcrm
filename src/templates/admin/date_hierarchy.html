@@ -1,0 +1,30 @@
+{% comment %}
+Unfold's date hierarchy, except the top-level back link: instead of "All dates" (which just reloads
+the list) it says Dashboard and goes to the admin dashboard. Drilled into a month or day, the
+normal back link to the wider date range is kept.
+{% endcomment %}
+{% load i18n %}
+{% if show %}
+    <div class="mb-4">
+        <ul class="toplinks flex flex-wrap -mx-2">
+            {% if back and '__year' in back.link %}
+                <li class="date-back px-2">
+                    <a href="{{ back.link }}" class="flex group items-center hover:text-primary-600 dark:hover:text-primary-500">
+                        <span class="material-symbols-outlined md-16 mr-2 text-base-400 group-hover:text-primary-600 dark:group-hover:text-primary-500 rtl:mr-0 rtl:ml-2 rtl:-scale-x-100">arrow_back</span> {{ back.title }}
+                    </a>
+                </li>
+            {% else %}
+                <li class="date-back px-2">
+                    <a href="{% url 'admin:index' %}" class="flex group items-center hover:text-primary-600 dark:hover:text-primary-500">
+                        <span class="material-symbols-outlined md-16 mr-2 text-base-400 group-hover:text-primary-600 dark:group-hover:text-primary-500 rtl:mr-0 rtl:ml-2 rtl:-scale-x-100">arrow_back</span> {% translate "Dashboard" %}
+                    </a>
+                </li>
+            {% endif %}
+            {% for choice in choices %}
+                <li class="px-2">
+                    {% if choice.link %}<a href="{{ choice.link }}" class="hover:text-primary-600 dark:hover:text-primary-500">{% endif %}{{ choice.title }}{% if choice.link %}</a>{% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
