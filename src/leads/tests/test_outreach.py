@@ -641,4 +641,4 @@ def test_dashboard_chart_lists_all_statuses() -> None:
 
     data = _get_chart_data()
     assert len(json.loads(data["status_labels"])) == len(Lead.Status) == 9
-    assert "Call booked" in json.loads(data["status_labels"])
+    assert "Meeting" in json.loads(data["status_labels"])

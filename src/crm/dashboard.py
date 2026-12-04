@@ -158,6 +158,51 @@ def _get_top_lead_types(limit: int = 5) -> list[dict[str, t.Any]]:
     ]
 
 
+def _get_leads_by_segment() -> list[dict[str, t.Any]]:
+    """Get lead counts per Shannova segment (seller, buyer, partner, not set)."""
+    counts = {row["segment"]: row["count"] for row in Lead.objects.values("segment").annotate(count=Count("id"))}
+    total = sum(counts.values())
+    base_url = reverse("admin:leads_lead_changelist")
+    rows = [(value, str(label)) for value, label in Lead.Segment.choices] + [("", "Not set")]
+    return [
+        {
+            "name": label,
+            "count": counts.get(value, 0),
+            "percentage": round((counts.get(value, 0) / total) * 100, 1) if total else 0,
+            "url": f"{base_url}?segment__exact={value}",
+        }
+        for value, label in rows
+        if counts.get(value, 0)
+    ]
+
+
+PRIORITY_THRESHOLD = 7
+
+
+def _top_priority_queryset() -> t.Any:
+    """Leads with priority at or above the threshold that nobody has contacted yet."""
+    return Lead.objects.filter(
+        priority__gte=PRIORITY_THRESHOLD,
+        status__in=[Lead.Status.NEW, Lead.Status.QUALIFIED],
+        do_not_contact=False,
+    )
+
+
+def _get_top_priority_leads(limit: int = 10) -> list[dict[str, t.Any]]:
+    """Get the highest-priority leads that have not been contacted yet."""
+    leads = _top_priority_queryset().order_by("-priority", "name")[:limit]
+    return [
+        {
+            "id": lead.id,
+            "name": lead.name,
+            "priority": lead.priority,
+            "segment": lead.get_segment_display() if lead.segment else "",
+            "url": reverse("admin:leads_lead_change", args=[lead.id]),
+        }
+        for lead in leads
+    ]
+
+
 def _get_top_tags(limit: int = 10) -> list[dict[str, t.Any]]:
     """Get top tags by usage count."""
     tags = Tag.objects.annotate(lead_count=Count("leads")).filter(lead_count__gt=0).order_by("-lead_count")[:limit]
@@ -328,15 +373,15 @@ def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[
             "external": False,
         },
         {
-            "title": "Research Jobs",
-            "url": reverse("admin:leads_researchjob_changelist"),
-            "icon": "🔬",
+            "title": "Top Priority",
+            "url": reverse("admin:leads_lead_changelist") + "?o=-1",
+            "icon": "⭐",
             "external": False,
         },
         {
-            "title": "Cities",
-            "url": reverse("admin:leads_city_changelist"),
-            "icon": "🌍",
+            "title": "Actions",
+            "url": reverse("admin:leads_action_changelist"),
+            "icon": "📋",
             "external": False,
         },
     ]
@@ -364,6 +409,12 @@ def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[
                     "running_jobs_url": f"{jobs_url}?status__in=pending,running",
                     "completed_jobs": ResearchJob.objects.filter(status=ResearchJob.Status.COMPLETED).count(),
                     "completed_jobs_url": f"{jobs_url}?status__exact=completed",
+                    "top_priority_count": _top_priority_queryset().count(),
+                    "top_priority_url": (
+                        f"{leads_url}?priority__gte={PRIORITY_THRESHOLD}&status__in=new,qualified&o=-1"
+                    ),
+                    "priority_threshold": PRIORITY_THRESHOLD,
+                    "no_priority_count": Lead.objects.filter(priority__isnull=True).count(),
                     "upcoming_actions_count": len(upcoming_actions),
                     "upcoming_actions_url": f"{actions_url}?status__in=pending,in_progress",
                     "overdue_actions": overdue,
@@ -373,6 +424,8 @@ def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[
                 "top_cities": _get_top_cities(limit=5),
                 "top_lead_types": _get_top_lead_types(limit=5),
                 "top_tags": _get_top_tags(limit=10),
+                "leads_by_segment": _get_leads_by_segment(),
+                "top_priority_leads": _get_top_priority_leads(limit=10),
                 "upcoming_actions": upcoming_actions,
                 "system_health": _get_system_health(days=7),
                 "system_info": _get_system_info(),

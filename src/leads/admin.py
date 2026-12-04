@@ -500,7 +500,9 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
 
     inlines = [ContactInline, OutreachMessageInline, ActionInline]
     list_display = [
+        "display_priority",
         "display_name_with_notes",
+        "display_segment",
         "display_company_type",
         "display_contacts",
         "city_link",
@@ -514,6 +516,8 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
     list_filter = [
         CountryFilter,
         CityByCountryFilter,
+        "segment",
+        "priority",
         "status",
         "temperature",
         "do_not_contact",
@@ -530,6 +534,8 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         "name",
         "company",
         "notes",
+        "liquidator",
+        "cro_number",
         "contacts__email",
         "contacts__phone",
         "contacts__telegram",
@@ -551,9 +557,9 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
     actions = [
         "merge_selected_leads",
         "mark_do_not_contact_bulk",
+        "set_status_qualified",
         "set_status_contacted",
         "set_status_replied",
-        "set_status_qualified",
         "set_status_call_booked",
         "set_status_org_created",
         "set_status_first_event_live",
@@ -570,15 +576,39 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
     # The columns still exist on Lead and are dual-written by the service layer
     # until Phase 4 drops them.
     fieldsets = (
-        (None, {"fields": ("name", "company", "lead_type", "city")}),
-        ("Lead Info", {"fields": ("source", "status", "temperature", "tags", "duplicate_groups", "value")}),
+        (None, {"fields": ("name", "company", "segment", "priority", "lead_type", "city")}),
         (
-            "Social & Platforms",
-            {"fields": ("bluesky", "facebook", "linkedin", "whatsapp", "ticketing_platforms", "external_ref")},
+            "Pipeline",
+            {
+                "fields": ("status", "temperature", "last_contact", "value", "source", "tags"),
+                "description": "Where this lead is in the Shannova pipeline. Value is the estimated deal size in euro.",
+            },
         ),
-        ("Suppression", {"fields": ("do_not_contact", "do_not_contact_reason", "do_not_contact_at")}),
-        ("Follow-up", {"fields": ("last_contact",)}),
         ("Notes", {"fields": ("notes",)}),
+        (
+            "Liquidation details",
+            {
+                "fields": ("liquidator", "liquidation_date", "cro_number"),
+                "description": "Only for companies in liquidation.",
+                "classes": ["collapse"],
+            },
+        ),
+        (
+            "Online profiles",
+            {
+                "fields": ("linkedin", "facebook", "whatsapp", "bluesky"),
+                "description": "Email, phone and website are saved per person in the Contacts section below.",
+                "classes": ["collapse"],
+            },
+        ),
+        (
+            "Do not contact",
+            {"fields": ("do_not_contact", "do_not_contact_reason", "do_not_contact_at"), "classes": ["collapse"]},
+        ),
+        (
+            "Technical",
+            {"fields": ("duplicate_groups", "external_ref", "ticketing_platforms"), "classes": ["collapse"]},
+        ),
         ("Timestamps", {"fields": ("created_at", "updated_at"), "classes": ["collapse"]}),
     )
 
@@ -961,30 +991,30 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         queryset.update(status=models.Lead.Status.REPLIED)
         self.message_user(request, f"Updated {queryset.count()} leads to Replied", messages.SUCCESS)
 
-    @admin.action(description="→ Set status: Meeting booked")
+    @admin.action(description="→ Set status: Meeting")
     def set_status_call_booked(self, request: HttpRequest, queryset: QuerySet[models.Lead]) -> None:
         queryset.update(status=models.Lead.Status.CALL_BOOKED)
-        self.message_user(request, f"Updated {queryset.count()} leads to Call booked", messages.SUCCESS)
+        self.message_user(request, f"Updated {queryset.count()} leads to Meeting", messages.SUCCESS)
 
-    @admin.action(description="→ Set status: Proposal sent")
+    @admin.action(description="→ Set status: Pilot")
     def set_status_org_created(self, request: HttpRequest, queryset: QuerySet[models.Lead]) -> None:
         queryset.update(status=models.Lead.Status.ORG_CREATED)
-        self.message_user(request, f"Updated {queryset.count()} leads to Org created", messages.SUCCESS)
+        self.message_user(request, f"Updated {queryset.count()} leads to Pilot", messages.SUCCESS)
 
-    @admin.action(description="→ Set status: Agreement signed")
+    @admin.action(description="→ Set status: Negotiating")
     def set_status_first_event_live(self, request: HttpRequest, queryset: QuerySet[models.Lead]) -> None:
         queryset.update(status=models.Lead.Status.FIRST_EVENT_LIVE)
-        self.message_user(request, f"Updated {queryset.count()} leads to First event live", messages.SUCCESS)
+        self.message_user(request, f"Updated {queryset.count()} leads to Negotiating", messages.SUCCESS)
 
-    @admin.action(description="→ Set status: Qualified")
+    @admin.action(description="→ Set status: Researched")
     def set_status_qualified(self, request: HttpRequest, queryset: QuerySet[models.Lead]) -> None:
         queryset.update(status=models.Lead.Status.QUALIFIED)
-        self.message_user(request, f"Updated {queryset.count()} leads to Qualified", messages.SUCCESS)
+        self.message_user(request, f"Updated {queryset.count()} leads to Researched", messages.SUCCESS)
 
-    @admin.action(description="✓ Set status: Converted")
+    @admin.action(description="✓ Set status: Licensed")
     def set_status_converted(self, request: HttpRequest, queryset: QuerySet[models.Lead]) -> None:
         queryset.update(status=models.Lead.Status.CONVERTED)
-        self.message_user(request, f"Updated {queryset.count()} leads to Converted", messages.SUCCESS)
+        self.message_user(request, f"Updated {queryset.count()} leads to Licensed", messages.SUCCESS)
 
     @admin.action(description="✗ Set status: Lost")
     def set_status_lost(self, request: HttpRequest, queryset: QuerySet[models.Lead]) -> None:
@@ -1029,14 +1059,14 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         self.message_user(request, f"Marked '{instance.name}' as Contacted", messages.SUCCESS)
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", reverse("admin:leads_lead_changelist")))
 
-    @action(description="Mark Converted", url_path="mark-converted", icon="check_circle", variant="success")  # type: ignore[untyped-decorator]
+    @action(description="Mark Licensed", url_path="mark-converted", icon="check_circle", variant="success")  # type: ignore[untyped-decorator]
     def mark_converted(self, request: HttpRequest, instance: models.Lead) -> HttpResponse:
-        """Set status to Converted."""
+        """Set status to Converted (shown as Licensed)."""
         from django.http import HttpResponseRedirect
 
         instance.status = models.Lead.Status.CONVERTED
         instance.save(update_fields=["status"])
-        self.message_user(request, f"Marked '{instance.name}' as Converted", messages.SUCCESS)
+        self.message_user(request, f"Marked '{instance.name}' as Licensed", messages.SUCCESS)
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", reverse("admin:leads_lead_changelist")))
 
     @action(description="Mark Lost", url_path="mark-lost", icon="cancel", variant="danger")  # type: ignore[untyped-decorator]
@@ -1085,6 +1115,29 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             obj.name,
             badge,
         )
+
+    @admin.display(description="Priority", ordering="priority")
+    def display_priority(self, obj: models.Lead) -> str:
+        """Show the 1-10 fit score as a coloured badge (green 8+, amber 5-7, grey below)."""
+        if obj.priority is None:
+            return "-"
+        if obj.priority >= 8:
+            colour = "#059669"
+        elif obj.priority >= 5:
+            colour = "#d97706"
+        else:
+            colour = "#9ca3af"
+        return format_html(
+            '<span style="background:{}; color:#fff; padding:2px 8px; '
+            'border-radius:9999px; font-weight:700;">{}</span>',
+            colour,
+            obj.priority,
+        )
+
+    @admin.display(description="Segment", ordering="segment")
+    def display_segment(self, obj: models.Lead) -> str:
+        """Show the lead's role on Shannova."""
+        return obj.get_segment_display() if obj.segment else "-"
 
     @admin.display(description="Company / Type")
     def display_company_type(self, obj: models.Lead) -> str:

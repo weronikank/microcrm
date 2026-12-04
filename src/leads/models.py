@@ -4,6 +4,7 @@ import typing as t
 from urllib.parse import parse_qs, quote, urlparse
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F
 from django.utils import timezone
@@ -65,15 +66,22 @@ class Lead(models.Model):
     """Lead model for CRM."""
 
     class Status(models.TextChoices):
+        # Stored values are kept from the original MicroCRM so existing data, the API and the CLI keep working;
+        # only the labels and order follow the Shannova pipeline.
         NEW = "new", "New"
+        QUALIFIED = "qualified", "Researched"
         CONTACTED = "contacted", "Contacted"
         REPLIED = "replied", "Replied"
-        QUALIFIED = "qualified", "Qualified"
-        CALL_BOOKED = "call_booked", "Meeting booked"
-        ORG_CREATED = "org_created", "Proposal sent"
+        CALL_BOOKED = "call_booked", "Meeting"
+        ORG_CREATED = "org_created", "Pilot"
         FIRST_EVENT_LIVE = "first_event_live", "Negotiating"
-        CONVERTED = "converted", "Agreement signed"
+        CONVERTED = "converted", "Licensed"
         LOST = "lost", "Lost"
+
+    class Segment(models.TextChoices):
+        SELLER = "seller", "Data seller"
+        BUYER = "buyer", "Data buyer"
+        PARTNER = "partner", "Channel partner"
 
     class Temperature(models.TextChoices):
         COLD = "cold", "Cold"
@@ -123,6 +131,22 @@ class Lead(models.Model):
     do_not_contact_reason = models.TextField(blank=True)
     do_not_contact_at = models.DateTimeField(null=True, blank=True)
 
+    # Shannova qualification
+    segment = models.CharField(
+        max_length=20, choices=Segment.choices, blank=True, help_text="Role this lead would play on Shannova"
+    )
+    priority = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="Fit score from 1 (weak) to 10 (act now)",
+    )
+
+    # Liquidation details (only for companies in liquidation)
+    liquidator = models.CharField(max_length=255, blank=True, help_text="Liquidator name and firm")
+    liquidation_date = models.DateField(null=True, blank=True, help_text="Date the liquidator was appointed")
+    cro_number = models.CharField(max_length=20, blank=True, help_text="Companies Registration Office number")
+
     # Lead tracking
     source = models.CharField(max_length=255, blank=True, help_text="How they found us / we found them")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
@@ -151,6 +175,8 @@ class Lead(models.Model):
             models.Index(fields=["status"], name="leads_lead_status"),
             models.Index(fields=["do_not_contact"], name="leads_lead_dnc"),
             models.Index(fields=["temperature"], name="leads_lead_temperature"),
+            models.Index(fields=["segment"], name="leads_lead_segment"),
+            models.Index(fields=["priority"], name="leads_lead_priority"),
             models.Index(fields=["created_at"], name="leads_lead_created_at"),
             # Contact fields - frequently searched/filtered (Note: FKs like city/lead_type get auto-indexed)
             models.Index(fields=["email"], name="leads_lead_email"),

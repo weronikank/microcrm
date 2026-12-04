@@ -286,40 +286,6 @@ UNFOLD = {
                 ],
             },
             {
-                "title": "Research",
-                "separator": True,
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": "Research Jobs",
-                        "icon": "science",
-                        "link": reverse_lazy("admin:leads_researchjob_changelist"),
-                    },
-                    {
-                        "title": "Prompt Config",
-                        "icon": "edit_note",
-                        "link": reverse_lazy("admin:leads_researchpromptconfig_changelist"),
-                    },
-                ],
-            },
-            {
-                "title": "Celery",
-                "separator": True,
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": "Periodic Tasks",
-                        "icon": "schedule",
-                        "link": reverse_lazy("admin:django_celery_beat_periodictask_changelist"),
-                    },
-                    {
-                        "title": "Task Results",
-                        "icon": "task_alt",
-                        "link": reverse_lazy("admin:django_celery_results_taskresult_changelist"),
-                    },
-                ],
-            },
-            {
                 "title": "Auth",
                 "separator": True,
                 "collapsible": True,

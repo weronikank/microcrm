@@ -17,9 +17,9 @@ class TestLeadStatus:
     def test_status_order(self) -> None:
         assert [s.value for s in Lead.Status] == [
             "new",
+            "qualified",
             "contacted",
             "replied",
-            "qualified",
             "call_booked",
             "org_created",
             "first_event_live",
