@@ -38,4 +38,7 @@ def test_dashboard_renders_globe(admin_client: Client) -> None:
     _lead("Globe lead", city, 8)
     html = admin_client.get("/admin/").content.decode()
     assert "Top-priority leads around the world" in html
-    assert "ShannovaGlobe" in html and "Globe lead" in html
+    assert "ShannovaGlobe" in html
+    globe_html = html[html.index("data-globe") :]
+    assert "Berlin, Germany" in globe_html and "Globe lead" in globe_html
+    assert '"routes": [{"lead": "Globe lead"' in globe_html

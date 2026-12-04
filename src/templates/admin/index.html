@@ -304,7 +304,7 @@
             </div>
         </div>
 
-        {% include "admin/partials/globe.html" %}
+        {% include "admin/partials/globe.html" with globe=dashboard.globe %}
 
     {% else %}
         <p class="text-gray-600 dark:text-gray-400">Dashboard data could not be loaded.</p>
