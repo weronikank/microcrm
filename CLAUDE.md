@@ -255,6 +255,15 @@ python cli.py jobs list --status completed
   "send outcome unknown, check Gmail Sent"; superusers resolve PENDING rows via the Sent Emails actions "Mark sent
   (confirmed in Gmail)" / "Mark failed". Admin sends refuse while the lead has a PENDING row.
 
+## Claude connector (MCP)
+
+`src/crm/mcp.py` serves a remote MCP server at `/mcp` (Streamable HTTP, stateless, JSON responses, POST only).
+Auth is a personal API token (`Authorization: Bearer <token>`, staff users only); every tool checks the user's
+Django permissions and lead history records the user. Tools: crm_summary, search_leads, get_lead, update_lead,
+add_note, create_lead, list_actions, create_action, complete_action. No deletes, no sending, no do-not-contact
+changes. To connect: claude.ai → Customize → Connectors → Add → Custom → Web, URL `https://<host>/mcp`, and a
+request header `Authorization: Bearer <token>`.
+
 ## Architecture
 
 ### Project Layout
