@@ -97,6 +97,7 @@
         ul.appendChild(item);
       });
       li.appendChild(ul);
+      g.li = li;
       listEl.appendChild(li);
     });
   }
@@ -166,6 +167,7 @@
     var projection = d3.geoOrthographic().clipAngle(90).precision(0.5);
     var size = 0, radius = 0, baseRadius = 0, zoom = 1, dots = [], animId = null;
     var MIN_ZOOM = 1, MAX_ZOOM = 8;
+    var hitPoints = [], selected = null;
 
     var arcs = destinations.map(function (g) {
       var a = [office.lon, office.lat], b = [g.lon, g.lat];
@@ -296,6 +298,8 @@
         ctx.beginPath(); ctx.arc(op[0], op[1], 15, 0, 2 * Math.PI); ctx.stroke();
         placed.push([op[0] - 16, op[1] - 16, 32, 32]);
       }
+      hitPoints = [];
+      if (op && officeGroup) hitPoints.push({ g: officeGroup, p: op, r: 16 });
 
       // Destination pins
       var pinPts = [];
@@ -303,12 +307,24 @@
         var p = project3d([g.lon, g.lat], 0);
         if (!p) return;
         pinPts.push({ g: g, p: p });
+        hitPoints.push({ g: g, p: p, r: 12 });
         ctx.save();
         ctx.shadowColor = COLORS.pin; ctx.shadowBlur = 10;
         ctx.fillStyle = COLORS.pin;
         ctx.beginPath(); ctx.arc(p[0], p[1], 3.6, 0, 2 * Math.PI); ctx.fill();
         ctx.restore();
       });
+
+      // Selected city: a bright ring
+      if (selected) {
+        var sp = selected.isOffice ? op : project3d([selected.lon, selected.lat], 0);
+        if (sp) {
+          ctx.save();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.shadowColor = COLORS.pin; ctx.shadowBlur = 14;
+          ctx.beginPath(); ctx.arc(sp[0], sp[1], selected.isOffice ? 20 : 9, 0, 2 * Math.PI); ctx.stroke();
+          ctx.restore();
+        }
+      }
 
       // Labels: office first, then pins by priority; try four sides and skip any that would overlap.
       function overlaps(r) {
@@ -367,8 +383,35 @@
     }
 
     // Drag to rotate (pointer events cover mouse, touch and pen).
+    // Select a city: highlight its list entry, scroll the list to it and ring it on the globe.
+    function select(g) {
+      selected = g;
+      groups.forEach(function (o) { if (o.li) { o.li.classList.toggle("sg-active", o === g); o.li.removeAttribute("aria-current"); } });
+      if (g.li) {
+        g.li.setAttribute("aria-current", "true");
+        var top = g.li.offsetTop - 8;
+        listEl.scrollTo({ top: top, behavior: reducedMotion() ? "auto" : "smooth" });
+        var r = g.li.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) g.li.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      }
+      if (status) status.textContent = g.city + ": " + g.leads.length + (g.leads.length === 1 ? " lead" : " leads");
+      draw();
+    }
+
+    root.globeHitPoints = function () { return hitPoints; };
+
+    function hitTest(clientX, clientY) {
+      var b = canvas.getBoundingClientRect();
+      var x = clientX - b.left, y = clientY - b.top, best = null, bestD = Infinity;
+      hitPoints.forEach(function (h) {
+        var d = Math.hypot(h.p[0] - x, h.p[1] - y);
+        if (d <= h.r && d < bestD) { best = h.g; bestD = d; }
+      });
+      return best;
+    }
+
     // Two pointers pinch to zoom; the wheel or trackpad zooms too.
-    var dragging = null, pointers = new Map(), pinch = null;
+    var dragging = null, pointers = new Map(), pinch = null, downAt = null;
     function pinchDist() {
       var p = Array.from(pointers.values());
       return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
@@ -377,19 +420,26 @@
       stopAnim();
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       canvas.setPointerCapture(e.pointerId);
-      if (pointers.size === 2) { dragging = null; pinch = { d: pinchDist(), z: zoom }; return; }
+      if (pointers.size === 2) { dragging = null; downAt = null; pinch = { d: pinchDist(), z: zoom }; return; }
+      downAt = { x: e.clientX, y: e.clientY };
       dragging = { x: e.clientX, y: e.clientY, rot: rotation.slice() };
       canvas.classList.add("sg-grabbing");
     });
     canvas.addEventListener("pointermove", function (e) {
       if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch && pointers.size === 2) { setZoom(pinch.z * pinchDist() / Math.max(1, pinch.d)); return; }
-      if (!dragging) return;
+      if (!dragging) { canvas.style.cursor = hitTest(e.clientX, e.clientY) ? "pointer" : ""; return; }
+      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) downAt = null;
       var k = 90 / radius;
       rotation = [dragging.rot[0] + (e.clientX - dragging.x) * k, clampLat(dragging.rot[1] - (e.clientY - dragging.y) * k), 0];
       draw();
     });
     function endDrag(e) {
+      if (e.type === "pointerup" && downAt && pointers.size === 1) {
+        var hit = hitTest(e.clientX, e.clientY);
+        if (hit) select(hit);
+      }
+      downAt = null;
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinch = null;
       dragging = null;
@@ -413,6 +463,7 @@
       else if (e.key === "ArrowUp") next = [rotation[0], clampLat(rotation[1] - s), 0];
       else if (e.key === "ArrowDown") next = [rotation[0], clampLat(rotation[1] + s), 0];
       else if (e.key === "Home" || e.key === "r" || e.key === "R") { e.preventDefault(); rotateTo(home, 1); return; }
+      else if (e.key === "Escape" && selected) { selected = null; groups.forEach(function (o) { if (o.li) { o.li.classList.remove("sg-active"); o.li.removeAttribute("aria-current"); } }); draw(); return; }
       else if (e.key === "+" || e.key === "=") { e.preventDefault(); stopAnim(); setZoom(zoom * 1.3); return; }
       else if (e.key === "-" || e.key === "_") { e.preventDefault(); stopAnim(); setZoom(zoom / 1.3); return; }
       if (next) { e.preventDefault(); stopAnim(); rotation = next; draw(); }
@@ -424,6 +475,7 @@
     if (zout) zout.addEventListener("click", function () { stopAnim(); setZoom(zoom / 1.4); });
 
     buildList(listEl, office, groups, function (g) {
+      select(g);
       rotateTo([-g.lon, clampLat(-g.lat), 0], Math.max(zoom, 3));
       canvas.focus({ preventScroll: true });
     });

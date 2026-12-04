@@ -19,6 +19,9 @@
         .sg-status { color: var(--sg-muted); font-size: .8rem; min-height: 1.2em; }
         .sg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 560px; overflow: auto; }
         .sg-city { background: var(--sg-panel); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 10px 12px; }
+        .sg-city { transition: border-color .2s, background .2s, box-shadow .2s; }
+        .sg-city.sg-active { border-color: rgba(240,171,252,.7); background: rgba(167,139,250,.14); box-shadow: 0 0 0 1px rgba(240,171,252,.35), 0 10px 30px -12px rgba(167,139,250,.6); }
+        .sg-list { position: relative; scroll-behavior: auto; }
         .sg-city-head { display: flex; align-items: center; gap: 8px; }
         .sg-city-name { font-weight: 600; flex: 1; }
         .sg-city-km { color: var(--sg-muted); font-size: .75rem; }
@@ -34,7 +37,7 @@
     <div class="sg-card">
         <div class="sg-head">
             <h2 id="sg-title">Top-priority leads around the world</h2>
-            <p class="sg-hint" id="sg-help">Drag to rotate, scroll or pinch to zoom. With the globe focused: arrow keys rotate, + and − zoom, Home or R resets.</p>
+            <p class="sg-hint" id="sg-help">Click a city to find it in the list. Drag to rotate, scroll or pinch to zoom. With the globe focused: arrow keys rotate, + and − zoom, Home or R resets.</p>
         </div>
         <div class="sg-layout">
             <div class="sg-stage" data-globe-stage>
