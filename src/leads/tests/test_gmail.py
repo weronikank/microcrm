@@ -257,7 +257,7 @@ class TestSendEmailToLeadWithGmail:
         gmail_lead: Lead,
         gmail_user: User,
     ) -> None:
-        with pytest.raises(ValueError, match="Gmail account not connected"):
+        with pytest.raises(ValueError, match="No sending account"):
             send_email_to_lead(
                 lead=gmail_lead,
                 subject="Hello",

@@ -30,6 +30,7 @@ from leads.models import (
     LeadType,
     OutreachMessage,
     ResearchJob,
+    ResendSender,
     Tag,
 )
 from leads.schema import (
@@ -780,15 +781,47 @@ def _get_gmail_connection(user: User | None) -> GmailConnection | None:
         return None
 
 
-def _resolve_from_email(gmail_connection: GmailConnection | None) -> str:
-    """Determine the from_email based on Gmail connection status."""
-    if gmail_connection:
-        user = gmail_connection.user
-        full_name = user.get_full_name()
-        if full_name:
-            return f"{full_name} <{gmail_connection.email}>"
-        return gmail_connection.email
+Sender = GmailConnection | ResendSender
+
+
+def _get_sender(user: User | None) -> Sender | None:
+    """The account a user sends from: their active Gmail connection, else their active Resend sending address."""
+    gmail = _get_gmail_connection(user)
+    if gmail is not None or not isinstance(user, User):
+        return gmail
+    return ResendSender.objects.filter(user=user, is_active=True).first()
+
+
+def _resolve_from_email(sender: Sender | None) -> str:
+    """Determine the from_email for a sender (Gmail connection or Resend address)."""
+    if sender:
+        name = getattr(sender, "from_name", "") or sender.user.get_full_name()
+        return f"{name} <{sender.email}>" if name else sender.email
     return str(settings.DEFAULT_FROM_EMAIL)
+
+
+def _deliver(sender: Sender, email_sent: EmailSent) -> None:
+    """Hand one EmailSent row to its sender's service (Gmail API or Resend)."""
+    from leads.gmail import get_gmail_credentials, send_email_via_gmail
+    from leads.resend_mail import send_email_via_resend
+
+    bcc = list(email_sent.bcc or [])
+    if isinstance(sender, ResendSender):
+        if sender.bcc_self and sender.email not in bcc and sender.email not in email_sent.to:
+            bcc.append(sender.email)
+        send_email_via_resend(
+            email_sent.from_email,
+            list(email_sent.to),
+            email_sent.subject,
+            email_sent.body,
+            bcc or None,
+            idempotency_key=f"emailsent-{email_sent.pk}",
+        )
+        return
+    credentials = get_gmail_credentials(sender)
+    send_email_via_gmail(
+        credentials, email_sent.from_email, email_sent.to, email_sent.subject, email_sent.body, bcc or None
+    )
 
 
 def _send_via_smtp(
@@ -865,8 +898,6 @@ def send_email_to_lead(  # noqa: PLR0913
     Raises:
         ValueError: If there are unreplaced placeholders or user has no Gmail connection
     """
-    from leads.gmail import get_gmail_credentials, send_email_via_gmail
-
     refuse_if_do_not_contact(lead)
 
     # Validate no placeholders remain
@@ -885,15 +916,15 @@ def send_email_to_lead(  # noqa: PLR0913
             "Check Gmail's Sent folder, then resolve it under Sent Emails (Mark sent / Mark failed) first."
         )
 
-    gmail_connection = _get_gmail_connection(user)
+    sender = _get_sender(user)
 
-    # Require Gmail connection when sending as a user
-    if user and isinstance(user, User) and not gmail_connection:
-        raise ValueError("Gmail account not connected. Please connect your Gmail before sending emails.")
+    # Require a sending account (Gmail or a Resend address) when sending as a user
+    if user and isinstance(user, User) and not sender:
+        raise ValueError("No sending account set up. Add a Sending Address (or connect Gmail) before sending emails.")
 
     body = append_signature(body, user)
 
-    from_email = _resolve_from_email(gmail_connection)
+    from_email = _resolve_from_email(sender)
     bcc = bcc or []
 
     # Create the EmailSent record first with PENDING status
@@ -911,9 +942,8 @@ def send_email_to_lead(  # noqa: PLR0913
     )
 
     try:
-        if gmail_connection:
-            credentials = get_gmail_credentials(gmail_connection)
-            send_email_via_gmail(credentials, from_email, to, subject, body, bcc or None)
+        if sender:
+            _deliver(sender, email_sent)
         else:
             _send_via_smtp(subject, body, from_email, to, bcc)
 
@@ -1009,7 +1039,7 @@ def create_email_draft(data: EmailDraftIn) -> EmailDraft:
         contact=contact,
         template=template,
         assigned_to=assigned_to,
-        from_email=data.from_email or _resolve_from_email(_get_gmail_connection(assigned_to)),
+        from_email=data.from_email or _resolve_from_email(_get_sender(assigned_to)),
         to=data.to or _default_draft_recipients(contact, lead),
         bcc=data.bcc,
         subject=data.subject,
@@ -1039,7 +1069,7 @@ def update_email_draft(draft: EmailDraft, data: EmailDraftIn) -> EmailDraft:
     draft.template = get_object_or_404(EmailTemplate, pk=data.template_id) if data.template_id else None
     draft.contact = _resolve_draft_contact(draft.lead, data.contact_id)
     draft.assigned_to = _resolve_user_by_email(data.assigned_to_email) if data.assigned_to_email else None
-    draft.from_email = data.from_email or _resolve_from_email(_get_gmail_connection(draft.assigned_to))
+    draft.from_email = data.from_email or _resolve_from_email(_get_sender(draft.assigned_to))
     draft.to = data.to or _default_draft_recipients(draft.contact, draft.lead)
     draft.bcc = data.bcc
     draft.subject = data.subject
@@ -1171,7 +1201,7 @@ def save_email_as_draft(  # noqa: PLR0913
         Http404: If draft_id is invalid or belongs to a different lead
     """
     refuse_if_do_not_contact(lead)
-    from_email = _resolve_from_email(_get_gmail_connection(user))
+    from_email = _resolve_from_email(_get_sender(user))
 
     resolved_contact = contact if contact is not None else lead.contacts.filter(is_primary=True).first()
 
@@ -1716,8 +1746,8 @@ def draft_send_refusals(draft: EmailDraft, user: User) -> list[str]:
     reasons.extend(already_contacted_reasons(lead))
     if not draft.is_humanized:
         reasons.append("draft is not humanized (humanized_hash missing or does not match subject + body)")
-    if _get_gmail_connection(user) is None:
-        reasons.append("you have no active Gmail connection")
+    if _get_sender(user) is None:
+        reasons.append("you have no sending account (Gmail or a Sending Address)")
     if not draft.to:
         reasons.append("draft has no recipients")
     placeholders = validate_no_placeholders(draft.subject, draft.body)
@@ -1791,7 +1821,8 @@ def _reserve_send(draft_id: int, user: User, result: DraftSendResult) -> tuple[E
     "already contacted" and towards the daily limit, so a retry or concurrent send is refused until it resolves.
     """
     with transaction.atomic():
-        connection = GmailConnection.objects.select_for_update().filter(user=user).first()
+        User.objects.select_for_update().filter(pk=user.pk).first()  # serialises this user's daily-limit check
+        connection = _get_sender(user)
         draft = EmailDraft.objects.select_related("lead", "assigned_to").filter(pk=draft_id).first()
         if draft is None:
             result.reasons.append("draft not found")
@@ -1807,7 +1838,7 @@ def _reserve_send(draft_id: int, user: User, result: DraftSendResult) -> tuple[E
             lead=draft.lead,
             contact=draft.contact,
             template=draft.template,
-            from_email=_resolve_from_email(_get_gmail_connection(user)),
+            from_email=_resolve_from_email(connection),
             to=draft.to,
             bcc=draft.bcc or [],
             subject=draft.subject,
@@ -1827,8 +1858,6 @@ def send_draft_as_user(draft_id: int, user: User) -> DraftSendResult:
     FAILED with the error (the draft stays and a FAILED row does not block a retry). If the process dies
     between B and C the row stays PENDING, which keeps blocking resends until someone checks Gmail's Sent folder.
     """
-    from leads.gmail import get_gmail_credentials, send_email_via_gmail
-
     result = DraftSendResult(draft_id=draft_id)
     reserved = _reserve_send(draft_id, user, result)
     if reserved is None:
@@ -1836,18 +1865,10 @@ def send_draft_as_user(draft_id: int, user: User) -> DraftSendResult:
     draft, email_sent = reserved
 
     try:
-        connection = _get_gmail_connection(user)
+        connection = _get_sender(user)
         if connection is None:
-            raise ValueError("Gmail account not connected")
-        credentials = get_gmail_credentials(connection)
-        send_email_via_gmail(
-            credentials,
-            email_sent.from_email,
-            email_sent.to,
-            email_sent.subject,
-            email_sent.body,
-            email_sent.bcc or None,
-        )
+            raise ValueError("No sending account set up")
+        _deliver(connection, email_sent)
     except Exception as e:  # noqa: BLE001 - reported to the caller
         logger.warning("Token send of draft %s failed: %s", draft_id, e)
         mark_send_failed(email_sent, str(e))

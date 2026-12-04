@@ -185,6 +185,7 @@ EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
 EMAIL_USE_SSL = config("EMAIL_USE_SSL", default=False, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="MicroCRM <noreply@example.com>")
 EMAIL_DRY_RUN = config("EMAIL_DRY_RUN", default=DEBUG, cast=bool)
+RESEND_API_KEY = config("RESEND_API_KEY", default="")
 
 if EMAIL_DRY_RUN:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -299,6 +300,11 @@ UNFOLD = {
                         "title": "API Tokens",
                         "icon": "key",
                         "link": reverse_lazy("admin:leads_userapitoken_changelist"),
+                    },
+                    {
+                        "title": "Sending Addresses",
+                        "icon": "outgoing_mail",
+                        "link": reverse_lazy("admin:leads_resendsender_changelist"),
                     },
                 ],
             },

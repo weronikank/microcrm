@@ -46,6 +46,7 @@ def make_instances() -> dict[type, t.Any]:
         models.GmailConnection: models.GmailConnection.objects.create(user=user, email="u@x.io", refresh_token="t"),
         models.EmailSignature: models.EmailSignature.objects.create(user=user, body="sig"),
         models.UserApiToken: models.UserApiToken.issue(user, "t")[0],
+        models.ResendSender: models.ResendSender.objects.create(user=user, email="me@shannova.ie"),
         models.ResearchPromptConfig: models.ResearchPromptConfig.get_solo(),
         models.ResearchJob: models.ResearchJob.objects.create(city=city),
         OutreachMessage: OutreachMessage.objects.create(lead=lead, channel="instagram", text="hi", assigned_to=user),

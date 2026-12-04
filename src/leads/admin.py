@@ -835,15 +835,11 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             or form.initial.get("back_url")
             or reverse("admin:leads_lead_change", args=[lead.id])
         )
-        gmail_connected = False
-        from_email = settings.DEFAULT_FROM_EMAIL
-        try:
-            gmail_conn = request.user.gmail_connection  # type: ignore[union-attr]
-            if gmail_conn.is_active:
-                from_email = gmail_conn.email
-                gmail_connected = True
-        except models.GmailConnection.DoesNotExist:
-            pass
+        from leads.service import _get_sender
+
+        sender = _get_sender(t.cast(User, request.user))
+        gmail_connected = sender is not None  # template flag: "can send as you"
+        from_email = sender.email if sender else settings.DEFAULT_FROM_EMAIL
 
         context = {
             **self.admin_site.each_context(request),
@@ -1916,6 +1912,41 @@ class EmailSignatureAdmin(ModelAdmin):  # type: ignore[misc]
         (None, {"fields": ("user", "body")}),
         ("Timestamps", {"fields": ("created_at", "updated_at"), "classes": ["collapse"]}),
     )
+
+
+@admin.register(models.ResendSender)
+class ResendSenderAdmin(ModelAdmin):  # type: ignore[misc]
+    """Sending addresses for Resend: staff manage their own; superusers see and manage all."""
+
+    list_display = ["email", "user", "from_name", "bcc_self", "is_active"]
+    fields = ["email", "from_name", "bcc_self", "is_active"]
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[models.ResendSender]:
+        """Superusers see every address; everyone else only their own."""
+        qs: QuerySet[models.ResendSender] = super().get_queryset(request).select_related("user")
+        return qs if request.user.is_superuser else qs.filter(user=t.cast(User, request.user))
+
+    def has_module_permission(self, request: HttpRequest) -> bool:
+        return bool(request.user.is_active and request.user.is_staff)
+
+    def has_view_permission(self, request: HttpRequest, obj: models.ResendSender | None = None) -> bool:
+        return bool(request.user.is_active and request.user.is_staff)
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        user = t.cast(User, request.user)
+        return bool(user.is_active and user.is_staff and not models.ResendSender.objects.filter(user=user).exists())
+
+    def has_change_permission(self, request: HttpRequest, obj: models.ResendSender | None = None) -> bool:
+        return bool(request.user.is_active and request.user.is_staff)
+
+    def has_delete_permission(self, request: HttpRequest, obj: models.ResendSender | None = None) -> bool:
+        return bool(request.user.is_active and request.user.is_staff)
+
+    def save_model(self, request: HttpRequest, obj: models.ResendSender, form: forms.ModelForm, change: bool) -> None:  # type: ignore[type-arg]
+        """A new address always belongs to the person adding it."""
+        if not change:
+            obj.user = t.cast(User, request.user)
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(models.UserApiToken)

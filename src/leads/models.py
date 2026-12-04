@@ -662,6 +662,33 @@ class GmailConnection(models.Model):
         return f"{self.email} ({status})"
 
 
+class ResendSender(models.Model):
+    """Per-user sending address for the Resend API (used when the user has no active Gmail connection).
+
+    The address must be on a domain verified in the Resend account whose key is in ``RESEND_API_KEY``.
+    """
+
+    user = models.OneToOneField(
+        "auth.User",
+        on_delete=models.CASCADE,
+        related_name="resend_sender",
+    )
+    email = models.EmailField(help_text="Address emails are sent from, e.g. you@shannova.ie")
+    from_name = models.CharField(max_length=100, blank=True, help_text="Shown as the sender name (blank: your name)")
+    bcc_self = models.BooleanField(default=True, help_text="Send yourself a copy, so it shows up in your own inbox")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Sending Address"
+        verbose_name_plural = "Sending Addresses"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.email} ({'active' if self.is_active else 'off'})"
+
+
 class EmailSignature(models.Model):
     """Per-user HTML email signature, auto-appended to outgoing emails."""
 

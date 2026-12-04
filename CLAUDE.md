@@ -255,6 +255,15 @@ python cli.py jobs list --status completed
   "send outcome unknown, check Gmail Sent"; superusers resolve PENDING rows via the Sent Emails actions "Mark sent
   (confirmed in Gmail)" / "Mark failed". Admin sends refuse while the lead has a PENDING row.
 
+## Sending through Resend
+
+Users without an active Gmail connection can send through Resend: each adds a **Sending Address**
+(`ResendSender`: email on a Resend-verified domain, optional name, bcc_self on by default) and the server needs
+`RESEND_API_KEY`. `service._get_sender(user)` picks Gmail first, then the Resend address; `_deliver` sends via
+`leads.resend_mail.send_email_via_resend` (HTTPS, `Idempotency-Key: emailsent-<id>`). All the existing draft-send
+rules, the daily limit and the PENDING/SENT/FAILED phases apply unchanged. Render's free plan blocks SMTP, which is
+why this goes over HTTPS.
+
 ## Claude connector (MCP)
 
 `src/crm/mcp.py` serves a remote MCP server at `/mcp` (Streamable HTTP, stateless, JSON responses, POST only).

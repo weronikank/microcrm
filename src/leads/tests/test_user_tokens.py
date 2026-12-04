@@ -350,7 +350,7 @@ def test_refuse_edited_after_humanizing(me: User, lead: Lead, gmail: MagicMock) 
 
 def test_refuse_no_gmail_connection(me: User, lead: Lead, gmail: MagicMock) -> None:
     GmailConnection.objects.filter(user=me).update(is_active=False)
-    _refused(me, make_draft(lead, me), gmail, "Gmail connection")
+    _refused(me, make_draft(lead, me), gmail, "sending account")
 
 
 def test_refuse_placeholders(me: User, lead: Lead, gmail: MagicMock) -> None:
@@ -633,7 +633,7 @@ def test_send_slot_lock_is_taken_on_gmail_connection(me: User, lead: Lead, gmail
 
     with patch.object(QuerySet, "select_for_update", spy):
         assert service.send_draft_as_user(make_draft(lead, me).pk, me).sent
-    assert locked.index("GmailConnection") < locked.index("Lead")
+    assert locked.index("User") < locked.index("Lead")
 
 
 def test_batch_capped_at_10(prod_auth: None, api_client: Client, token: str) -> None:
