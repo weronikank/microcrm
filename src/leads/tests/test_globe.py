@@ -45,9 +45,13 @@ def test_dashboard_renders_globe(admin_client: Client) -> None:
 
 
 def test_lead_list_date_bar_links_back_to_dashboard(admin_client: Client) -> None:
-    _lead("Dated lead", None, 3)
+    import datetime as dt
+
     from django.urls import reverse
 
+    _lead("November lead", None, 3)
+    december = _lead("December lead", None, 3)
+    Lead.objects.filter(pk=december.pk).update(created_at=dt.datetime(2025, 12, 1, tzinfo=dt.UTC))
     html = admin_client.get(reverse("admin:leads_lead_changelist")).content.decode()
     bar = html[html.index("toplinks") :][:1500]
     assert f'href="{reverse("admin:index")}"' in bar and "Dashboard" in bar and "All dates" not in bar
