@@ -146,3 +146,33 @@ html.dark #content-main .rounded-lg .rounded-lg:hover,
 html.dark .sg-card:hover { transform: none; }
 html.dark .sg-city:hover { border-color: rgba(240, 171, 252, 0.4) !important; box-shadow: 0 0 18px -6px rgba(167, 139, 250, 0.6); }
 @media (prefers-reduced-motion: reduce) { html.dark #content-main .rounded-lg:hover { transform: none; } }
+
+/* Cursor spotlight across the dashboard grid.
+   One pointer position; every card paints the part of the same glow that falls on it,
+   so the light carries across the gaps. Surface glow sits under the content, border glow on the edge.
+   Tune with --spot-size, --spot-rgb and --spot-intensity on [data-spotlight]. */
+[data-spotlight] { --spot-size: 380px; --spot-rgb: 196 160 255; --spot-intensity: 0.26; }
+[data-spotlight] .nova-spot { position: relative; isolation: isolate; }
+[data-spotlight] .nova-spot > * { position: relative; z-index: 1; }
+[data-spotlight] .nova-spot::before,
+[data-spotlight] .nova-spot::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  opacity: var(--spot-on, 0); transition: opacity 0.35s ease;
+}
+[data-spotlight] .nova-spot::before {
+  z-index: 0;
+  background: radial-gradient(var(--spot-size) circle at var(--mx, -999px) var(--my, -999px),
+    rgb(var(--spot-rgb) / var(--spot-intensity)), transparent 65%);
+}
+[data-spotlight] .nova-spot::after {
+  z-index: 2; padding: 1px;
+  background: radial-gradient(calc(var(--spot-size) * 0.75) circle at var(--mx, -999px) var(--my, -999px),
+    rgb(var(--spot-rgb) / calc(var(--spot-intensity) * 3.6)), transparent 60%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+[data-spotlight].spot-on { --spot-on: 1; }
+[data-spotlight] .nova-spot:focus-within { outline: 2px solid rgb(240 171 252 / 0.7); outline-offset: 2px; }
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  [data-spotlight] .nova-spot::before, [data-spotlight] .nova-spot::after { display: none; }
+}
