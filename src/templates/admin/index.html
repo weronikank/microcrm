@@ -309,12 +309,17 @@
                 if (!el) return;
                 var labels = {{ dashboard.charts.status_labels|safe }};
                 var data = {{ dashboard.charts.status_data|safe }};
+                var urls = {{ dashboard.charts.status_urls|safe }};
                 var total = data.reduce(function (a, b) { return a + b; }, 0);
                 var max = Math.max.apply(null, data.concat([1]));
                 var tot = document.querySelector('[data-funnel-total]');
                 if (tot) tot.textContent = total + ' leads';
                 labels.forEach(function (label, i) {
                     var li = document.createElement('li');
+                    var row = document.createElement('a');
+                    row.className = 'nova-funnel-row';
+                    row.href = urls[i];
+                    row.setAttribute('aria-label', label + ': ' + data[i] + ' leads. Show them in the leads list');
                     var pct = total ? Math.round(data[i] * 100 / total) : 0;
                     var name = document.createElement('span'); name.className = 'nova-funnel-label'; name.textContent = label;
                     var track = document.createElement('span'); track.className = 'nova-funnel-track';
@@ -322,7 +327,8 @@
                     bar.style.width = Math.max(data[i] ? 4 : 0, data[i] * 100 / max) + '%';
                     track.appendChild(bar);
                     var num = document.createElement('span'); num.className = 'nova-funnel-num'; num.textContent = data[i] + ' · ' + pct + '%';
-                    li.append(name, track, num);
+                    row.append(name, track, num);
+                    li.appendChild(row);
                     el.appendChild(li);
                 });
             })();

@@ -55,3 +55,16 @@ def test_lead_list_date_bar_links_back_to_dashboard(admin_client: Client) -> Non
     html = admin_client.get(reverse("admin:leads_lead_changelist")).content.decode()
     bar = html[html.index("toplinks") :][:1500]
     assert f'href="{reverse("admin:index")}"' in bar and "Dashboard" in bar and "All dates" not in bar
+
+
+def test_funnel_links_filter_lead_list_by_status(admin_client: Client) -> None:
+    import json
+
+    from django.urls import reverse
+
+    from crm.dashboard import _get_chart_data
+
+    urls = json.loads(_get_chart_data()["status_urls"])
+    assert len(urls) == len(Lead.Status)
+    assert urls[0] == reverse("admin:leads_lead_changelist") + "?status__exact=new"
+    assert admin_client.get(urls[-1]).status_code == 200

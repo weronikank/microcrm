@@ -96,7 +96,11 @@ html.dark input, html.dark select, html.dark textarea { border-radius: 12px !imp
 
 /* Pipeline funnel: striped violet bars */
 .nova-funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.nova-funnel li { display: grid; grid-template-columns: minmax(84px, 140px) minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 0.88rem; }
+.nova-funnel-row { display: grid; color: inherit !important; text-decoration: none; padding: 4px 8px; margin: 0 -8px; border-radius: 12px; transition: background .2s; }
+.nova-funnel-row:hover { background: rgba(167, 139, 250, 0.1); }
+.nova-funnel-row:focus-visible { outline: 2px solid #f0abfc; outline-offset: 2px; }
+.nova-funnel-row { grid-template-columns: minmax(84px, 140px) minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 0.88rem; }
+.nova-funnel li { display: block; grid-template-columns: minmax(84px, 140px) minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 0.88rem; }
 .nova-funnel-label { color: #d9d4ee; }
 .nova-funnel-track { height: 22px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); overflow: hidden; }
 .nova-funnel-bar {
@@ -107,7 +111,7 @@ html.dark input, html.dark select, html.dark textarea { border-radius: 12px !imp
 }
 .nova-funnel-bar.is-lost { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 6px, transparent 6px 12px), #3a3652; }
 .nova-funnel-num { color: #a9a3c2; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.5em; text-align: right; }
-@media (max-width: 600px) { .nova-funnel li { grid-template-columns: 1fr auto; } .nova-funnel-track { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 600px) { .nova-funnel-row { grid-template-columns: 1fr auto; } .nova-funnel-track { grid-column: 1 / -1; grid-row: 2; } }
 
 /* Priority badges and small accents */
 .nova-badge, .nova-badge-hot { min-width: 1.9em; text-align: center; }

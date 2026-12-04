@@ -309,6 +309,9 @@ def _get_chart_data() -> dict[str, t.Any]:
     return {
         "status_labels": json.dumps(status_labels),
         "status_data": json.dumps(status_data),
+        "status_urls": json.dumps(
+            [f"{reverse('admin:leads_lead_changelist')}?status__exact={status.value}" for status in Lead.Status]
+        ),
         "temp_labels": json.dumps(temp_labels),
         "temp_data": json.dumps(temp_data),
         "growth_labels": json.dumps(growth["labels"]),
