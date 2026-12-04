@@ -12,17 +12,18 @@
 
   var LAND_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json";
   var COLORS = {
-    oceanInner: "#13203a",
-    oceanOuter: "#0a1224",
-    rim: "rgba(120, 180, 255, 0.35)",
-    dot: "rgba(148, 178, 222, 0.55)",
-    arc: "#5eead4",
-    arcGlow: "rgba(94, 234, 212, 0.35)",
-    pin: "#5eead4",
-    office: "#fde68a",
-    officeGlow: "rgba(253, 230, 138, 0.55)",
-    label: "rgba(226, 232, 240, 0.92)",
+    oceanInner: "#1d1836",
+    oceanOuter: "#0b0a16",
+    rim: "rgba(167, 139, 250, 0.35)",
+    dot: "rgba(196, 181, 253, 0.5)",
+    arc: "#c4b5fd",
+    arcGlow: "rgba(139, 92, 246, 0.45)",
+    pin: "#f0abfc",
+    office: "#ffffff",
+    officeGlow: "rgba(196, 181, 253, 0.6)",
+    label: "rgba(237, 233, 254, 0.92)",
   };
+
 
   function reducedMotion() {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -163,7 +164,8 @@
     var home = [-office.lon, -office.lat + 8, 0];
     var rotation = home.slice();
     var projection = d3.geoOrthographic().clipAngle(90).precision(0.5);
-    var size = 0, radius = 0, dots = [], animId = null;
+    var size = 0, radius = 0, baseRadius = 0, zoom = 1, dots = [], animId = null;
+    var MIN_ZOOM = 1, MAX_ZOOM = 8;
 
     var arcs = destinations.map(function (g) {
       var a = [office.lon, office.lat], b = [g.lon, g.lat];
@@ -203,8 +205,21 @@
       canvas.style.width = size + "px";
       canvas.style.height = size + "px";
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      radius = size / 2 - 34;
+      baseRadius = size / 2 - 34;
+      applyZoom();
+      draw();
+    }
+
+    function applyZoom() {
+      radius = baseRadius * zoom;
       projection.scale(radius).translate([size / 2, size / 2]);
+    }
+
+    function clampZoom(z) { return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z)); }
+
+    function setZoom(z) {
+      zoom = clampZoom(z);
+      applyZoom();
       draw();
     }
 
@@ -215,8 +230,8 @@
 
       // Atmosphere and ocean
       var halo = ctx.createRadialGradient(cx, cy, radius * 0.9, cx, cy, radius * 1.18);
-      halo.addColorStop(0, "rgba(90, 160, 255, 0.18)");
-      halo.addColorStop(1, "rgba(90, 160, 255, 0)");
+      halo.addColorStop(0, "rgba(139, 92, 246, 0.22)");
+      halo.addColorStop(1, "rgba(139, 92, 246, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath(); ctx.arc(cx, cy, radius * 1.18, 0, 2 * Math.PI); ctx.fill();
       var ocean = ctx.createRadialGradient(cx - radius * 0.35, cy - radius * 0.4, radius * 0.1, cx, cy, radius);
@@ -228,7 +243,7 @@
 
       // Dotted continents (front hemisphere only), fading toward the limb
       var c = center();
-      var dotR = Math.max(0.8, radius / 210);
+      var dotR = Math.max(0.8, Math.min(2.6, radius / 210));
       for (var i = 0; i < dots.length; i++) {
         var d = d3.geoDistance(dots[i], c);
         if (d > Math.PI / 2) continue;
@@ -271,7 +286,7 @@
       var op = project3d([office.lon, office.lat], 0);
       if (op) {
         ctx.save();
-        ctx.shadowColor = COLORS.office; ctx.shadowBlur = 22;
+        ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 24;
         ctx.fillStyle = COLORS.officeGlow;
         ctx.beginPath(); ctx.arc(op[0], op[1], 11, 0, 2 * Math.PI); ctx.fill();
         ctx.fillStyle = COLORS.office;
@@ -331,10 +346,11 @@
     function stopAnim() { if (animId) { cancelAnimationFrame(animId); animId = null; } }
 
     // Rotate to a target. Instant under reduced motion; otherwise a short ease.
-    function rotateTo(target) {
+    function rotateTo(target, targetZoom) {
       stopAnim();
-      if (reducedMotion()) { rotation = target.slice(); draw(); return; }
-      var start = rotation.slice();
+      var z1 = targetZoom === undefined ? zoom : clampZoom(targetZoom);
+      if (reducedMotion()) { rotation = target.slice(); zoom = z1; applyZoom(); draw(); return; }
+      var start = rotation.slice(), z0 = zoom;
       var dLon = ((target[0] - start[0] + 540) % 360) - 180;
       var t0 = null, dur = 650;
       function step(ts) {
@@ -342,6 +358,8 @@
         var t = Math.min(1, (ts - t0) / dur);
         var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
         rotation = [start[0] + dLon * e, start[1] + (target[1] - start[1]) * e, 0];
+        zoom = z0 * Math.pow(z1 / z0, e);
+        applyZoom();
         draw();
         animId = t < 1 ? requestAnimationFrame(step) : null;
       }
@@ -349,22 +367,42 @@
     }
 
     // Drag to rotate (pointer events cover mouse, touch and pen).
-    var dragging = null;
+    // Two pointers pinch to zoom; the wheel or trackpad zooms too.
+    var dragging = null, pointers = new Map(), pinch = null;
+    function pinchDist() {
+      var p = Array.from(pointers.values());
+      return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    }
     canvas.addEventListener("pointerdown", function (e) {
       stopAnim();
-      dragging = { x: e.clientX, y: e.clientY, rot: rotation.slice() };
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       canvas.setPointerCapture(e.pointerId);
+      if (pointers.size === 2) { dragging = null; pinch = { d: pinchDist(), z: zoom }; return; }
+      dragging = { x: e.clientX, y: e.clientY, rot: rotation.slice() };
       canvas.classList.add("sg-grabbing");
     });
     canvas.addEventListener("pointermove", function (e) {
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size === 2) { setZoom(pinch.z * pinchDist() / Math.max(1, pinch.d)); return; }
       if (!dragging) return;
       var k = 90 / radius;
       rotation = [dragging.rot[0] + (e.clientX - dragging.x) * k, clampLat(dragging.rot[1] - (e.clientY - dragging.y) * k), 0];
       draw();
     });
-    function endDrag() { dragging = null; canvas.classList.remove("sg-grabbing"); }
+    function endDrag(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      dragging = null;
+      canvas.classList.remove("sg-grabbing");
+    }
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      stopAnim();
+      var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      setZoom(zoom * Math.exp(-dy * 0.0015));
+    }, { passive: false });
 
     // Keyboard: arrows rotate (Shift for bigger steps), Home or R resets.
     canvas.addEventListener("keydown", function (e) {
@@ -374,14 +412,19 @@
       else if (e.key === "ArrowRight") next = [rotation[0] - s, rotation[1], 0];
       else if (e.key === "ArrowUp") next = [rotation[0], clampLat(rotation[1] - s), 0];
       else if (e.key === "ArrowDown") next = [rotation[0], clampLat(rotation[1] + s), 0];
-      else if (e.key === "Home" || e.key === "r" || e.key === "R") { e.preventDefault(); rotateTo(home); return; }
+      else if (e.key === "Home" || e.key === "r" || e.key === "R") { e.preventDefault(); rotateTo(home, 1); return; }
+      else if (e.key === "+" || e.key === "=") { e.preventDefault(); stopAnim(); setZoom(zoom * 1.3); return; }
+      else if (e.key === "-" || e.key === "_") { e.preventDefault(); stopAnim(); setZoom(zoom / 1.3); return; }
       if (next) { e.preventDefault(); stopAnim(); rotation = next; draw(); }
     });
 
-    resetBtn.addEventListener("click", function () { rotateTo(home); });
+    resetBtn.addEventListener("click", function () { rotateTo(home, 1); });
+    var zin = root.querySelector("[data-globe-zoom-in]"), zout = root.querySelector("[data-globe-zoom-out]");
+    if (zin) zin.addEventListener("click", function () { stopAnim(); setZoom(zoom * 1.4); });
+    if (zout) zout.addEventListener("click", function () { stopAnim(); setZoom(zoom / 1.4); });
 
     buildList(listEl, office, groups, function (g) {
-      rotateTo([-g.lon, clampLat(-g.lat + 8), 0]);
+      rotateTo([-g.lon, clampLat(-g.lat), 0], Math.max(zoom, 3));
       canvas.focus({ preventScroll: true });
     });
 

@@ -8,28 +8,28 @@
 {% block content %}
 <div id="content-main">
 
-    {# Quick Access Buttons #}
-    <div class="flex flex-wrap gap-4 mb-6">
-        {% if dashboard.quick_actions %}
-            {% for action in dashboard.quick_actions %}
-                {% if action.external %}
-                    <a href="{{ action.url }}" target="_blank" rel="noopener noreferrer"
-                       class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:bg-primary-500 dark:hover:bg-primary-600">
-                        <span class="mr-2">{{ action.icon }}</span>
-                        {{ action.title }}
-                    </a>
-                {% else %}
-                    <a href="{{ action.url }}"
-                       class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:bg-primary-500 dark:hover:bg-primary-600">
-                        <span class="mr-2">{{ action.icon }}</span>
-                        {{ action.title }}
-                    </a>
-                {% endif %}
-            {% endfor %}
-        {% endif %}
+    {# Greeting and clock #}
+    <div class="nova-hello">
+        <div>
+            <h1><span data-nova-greeting>Hello</span>,<br><span class="nova-name">{{ request.user.first_name|default:request.user.get_username }}</span></h1>
+            <p>Find · Qualify · Contact · License</p>
+        </div>
+        <div class="nova-clock" aria-live="off">
+            <div class="t" data-nova-time>--:--</div>
+            <div class="d" data-nova-date></div>
+        </div>
     </div>
 
-    <h1 class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-6">MicroCRM Dashboard</h1>
+    {# Quick Access Buttons #}
+    {% if dashboard.quick_actions %}
+        <nav class="nova-pills" aria-label="Quick actions">
+            {% for action in dashboard.quick_actions %}
+                <a href="{{ action.url }}" class="nova-pill"{% if action.external %} target="_blank" rel="noopener noreferrer"{% endif %}>
+                    <span aria-hidden="true">{{ action.icon }}</span>{{ action.title }}
+                </a>
+            {% endfor %}
+        </nav>
+    {% endif %}
 
     {% if dashboard %}
         {# Quick Stats Grid #}
@@ -49,7 +49,7 @@
                             <span>📈</span>
                             <span>Last 7 days</span>
                         </span>
-                        <span class="font-semibold text-green-600 dark:text-green-500">+{{ dashboard.quick_stats.recent_leads }}</span>
+                        <span class="font-semibold nova-up">+{{ dashboard.quick_stats.recent_leads }}</span>
                     </div>
                 </div>
             </div>
@@ -186,6 +186,15 @@
             </div>
         </div>
 
+        {# Pipeline funnel: one striped bar per status, built from the status chart data #}
+        <div class="bg-white dark:bg-base-900 border border-base-200 dark:border-base-800 rounded-lg shadow p-6 mb-8">
+            <div class="flex items-baseline justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-200">Pipeline funnel</h2>
+                <span class="text-sm text-gray-500" data-funnel-total></span>
+            </div>
+            <ul class="nova-funnel" data-funnel aria-label="Leads at each pipeline stage"></ul>
+        </div>
+
         {# Analytics Row #}
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {# Leads by Segment #}
@@ -246,7 +255,7 @@
                                         {{ lead.name }}
                                         {% if lead.segment %}<span class="text-xs text-gray-500 dark:text-gray-400"> · {{ lead.segment }}</span>{% endif %}
                                     </span>
-                                    <span class="text-xs font-bold px-2 py-0.5 rounded-full {% if lead.priority >= 8 %}bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200{% else %}bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200{% endif %}">{{ lead.priority }}</span>
+                                    <span class="text-xs font-bold px-2 py-0.5 rounded-full {% if lead.priority >= 8 %}nova-badge-hot{% else %}nova-badge{% endif %}">{{ lead.priority }}</span>
                                 </a>
                             {% endfor %}
                         </div>
@@ -312,12 +321,65 @@
 
 </div>
 
+{% endblock %}
+
 {# JavaScript for Charts #}
 {% block extrahead %}
     {{ block.super }}
     {% if dashboard %}
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            // Greeting and clock (local time, ticks once a minute)
+            (function () {
+                var g = document.querySelector('[data-nova-greeting]');
+                var t = document.querySelector('[data-nova-time]');
+                var d = document.querySelector('[data-nova-date]');
+                function tick() {
+                    var now = new Date(), h = now.getHours();
+                    if (g) g.textContent = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+                    if (t) t.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    if (d) d.textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                }
+                tick();
+                setTimeout(function () { tick(); setInterval(tick, 60000); }, (60 - new Date().getSeconds()) * 1000);
+            })();
+
+            // Pipeline funnel
+            (function () {
+                var el = document.querySelector('[data-funnel]');
+                if (!el) return;
+                var labels = {{ dashboard.charts.status_labels|safe }};
+                var data = {{ dashboard.charts.status_data|safe }};
+                var total = data.reduce(function (a, b) { return a + b; }, 0);
+                var max = Math.max.apply(null, data.concat([1]));
+                var tot = document.querySelector('[data-funnel-total]');
+                if (tot) tot.textContent = total + ' leads';
+                labels.forEach(function (label, i) {
+                    var li = document.createElement('li');
+                    var pct = total ? Math.round(data[i] * 100 / total) : 0;
+                    var name = document.createElement('span'); name.className = 'nova-funnel-label'; name.textContent = label;
+                    var track = document.createElement('span'); track.className = 'nova-funnel-track';
+                    var bar = document.createElement('span'); bar.className = 'nova-funnel-bar' + (label === 'Lost' ? ' is-lost' : '');
+                    bar.style.width = Math.max(data[i] ? 4 : 0, data[i] * 100 / max) + '%';
+                    track.appendChild(bar);
+                    var num = document.createElement('span'); num.className = 'nova-funnel-num'; num.textContent = data[i] + ' · ' + pct + '%';
+                    li.append(name, track, num);
+                    el.appendChild(li);
+                });
+            })();
+
+            if (window.Chart) {
+                Chart.defaults.color = '#a9a3c2';
+                Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+                Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+            }
+            var donutOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '72%',
+                plugins: { legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true, pointStyle: 'circle', boxWidth: 8 } } }
+            };
+
             // Status Chart (Doughnut)
             const statusCtx = document.getElementById('statusChart');
             if (statusCtx) {
@@ -328,32 +390,22 @@
                         datasets: [{
                             data: {{ dashboard.charts.status_data|safe }},
                             backgroundColor: [
-                                '#3b82f6',  // New - blue
-                                '#10b981',  // Researched - green
-                                '#f59e0b',  // Contacted - amber
-                                '#8b5cf6',  // Replied - violet
-                                '#06b6d4',  // Meeting - cyan
-                                '#6366f1',  // Pilot - indigo
-                                '#14b8a6',  // Negotiating - teal
-                                '#059669',  // Licensed - darker green
-                                '#ef4444',  // Lost - red
+                                '#6d6790',  // New - slate violet
+                                '#a78bfa',  // Researched - lilac
+                                '#8b5cf6',  // Contacted - violet
+                                '#f0abfc',  // Replied - orchid
+                                '#f472b6',  // Meeting - pink
+                                '#60a5fa',  // Pilot - blue
+                                '#22d3ee',  // Negotiating - cyan
+                                '#5eead4',  // Licensed - mint
+                                '#3a3652',  // Lost - dim
                             ],
-                            borderWidth: 0
+                            borderWidth: 0,
+                            borderRadius: 6,
+                            spacing: 3
                         }]
                     },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                labels: {
-                                    padding: 20,
-                                    usePointStyle: true
-                                }
-                            }
-                        }
-                    }
+                    options: donutOptions
                 });
             }
 
@@ -367,26 +419,16 @@
                         datasets: [{
                             data: {{ dashboard.charts.temp_data|safe }},
                             backgroundColor: [
-                                '#3b82f6',  // Cold - blue
-                                '#f59e0b',  // Warm - amber
-                                '#ef4444',  // Hot - red
+                                '#60a5fa',  // Cold - blue
+                                '#fbbf24',  // Warm - amber
+                                '#f472b6',  // Hot - pink
                             ],
-                            borderWidth: 0
+                            borderWidth: 0,
+                            borderRadius: 6,
+                            spacing: 3
                         }]
                     },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                labels: {
-                                    padding: 20,
-                                    usePointStyle: true
-                                }
-                            }
-                        }
-                    }
+                    options: donutOptions
                 });
             }
 
@@ -400,8 +442,22 @@
                         datasets: [{
                             label: 'New Leads',
                             data: {{ dashboard.charts.growth_data|safe }},
-                            borderColor: 'rgb(168, 85, 247)',
-                            backgroundColor: 'rgba(168, 85, 247, 0.1)',
+                            borderColor: function (ctx) {
+                                var a = ctx.chart.chartArea; if (!a) return '#a78bfa';
+                                var g = ctx.chart.ctx.createLinearGradient(a.left, 0, a.right, 0);
+                                g.addColorStop(0, '#22d3ee'); g.addColorStop(0.5, '#a78bfa'); g.addColorStop(1, '#f472b6');
+                                return g;
+                            },
+                            backgroundColor: function (ctx) {
+                                var a = ctx.chart.chartArea; if (!a) return 'rgba(139,92,246,0.2)';
+                                var g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+                                g.addColorStop(0, 'rgba(167,139,250,0.45)'); g.addColorStop(1, 'rgba(167,139,250,0)');
+                                return g;
+                            },
+                            borderWidth: 2.5,
+                            pointRadius: 0,
+                            pointHoverRadius: 5,
+                            pointHoverBackgroundColor: '#f0abfc',
                             tension: 0.4,
                             fill: true
                         }]
@@ -413,9 +469,11 @@
                             legend: { display: false }
                         },
                         scales: {
+                            x: { grid: { display: false } },
                             y: {
                                 beginAtZero: true,
-                                ticks: { stepSize: 1 }
+                                ticks: { stepSize: 1 },
+                                grid: { color: 'rgba(255,255,255,0.05)' }
                             }
                         }
                     }
@@ -426,4 +484,3 @@
     {% endif %}
 {% endblock %}
 
-{% endblock %}
