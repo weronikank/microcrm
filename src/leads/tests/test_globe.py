@@ -68,3 +68,11 @@ def test_funnel_links_filter_lead_list_by_status(admin_client: Client) -> None:
     assert len(urls) == len(Lead.Status)
     assert urls[0] == reverse("admin:leads_lead_changelist") + "?status__exact=new"
     assert admin_client.get(urls[-1]).status_code == 200
+
+
+def test_header_breadcrumb_starts_at_dashboard(admin_client: Client) -> None:
+    from django.urls import reverse
+
+    html = admin_client.get(reverse("admin:leads_lead_changelist")).content.decode()
+    head = html[html.index('id="header-inner"') :][:3000]
+    assert f'href="{reverse("admin:index")}"' in head and "Dashboard" in head
