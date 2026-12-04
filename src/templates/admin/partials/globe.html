@@ -1,0 +1,80 @@
+{% comment %}Lead globe: routes from the office to top-priority lead cities. Data comes from crm/globe.py.{% endcomment %}
+<section class="sg-root mt-8" data-globe aria-labelledby="sg-title">
+    <style>
+        .sg-root { --sg-bg: #0b1224; --sg-panel: #111a30; --sg-text: #e2e8f0; --sg-muted: #94a3b8; --sg-accent: #5eead4; --sg-office: #fde68a; }
+        .sg-card { background: var(--sg-bg); color: var(--sg-text); border-radius: 12px; padding: 20px; }
+        .sg-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+        .sg-head h2 { font-size: 1.05rem; font-weight: 700; margin: 0; }
+        .sg-hint { color: var(--sg-muted); font-size: .8rem; margin: 0; }
+        .sg-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+        @media (max-width: 900px) { .sg-layout { grid-template-columns: 1fr; } }
+        .sg-stage { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+        .sg-stage canvas { display: block; touch-action: none; cursor: grab; border-radius: 50%; outline: none; }
+        .sg-stage canvas.sg-grabbing { cursor: grabbing; }
+        .sg-stage canvas:focus-visible { box-shadow: 0 0 0 3px var(--sg-accent); }
+        .sg-controls { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+        .sg-btn, .sg-show { background: transparent; color: var(--sg-text); border: 1px solid rgba(148,163,184,.45); border-radius: 8px; padding: 4px 12px; font-size: .8rem; cursor: pointer; }
+        .sg-btn:hover, .sg-show:hover { border-color: var(--sg-accent); color: var(--sg-accent); }
+        .sg-btn:focus-visible, .sg-show:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 2px; }
+        .sg-status { color: var(--sg-muted); font-size: .8rem; min-height: 1.2em; }
+        .sg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 560px; overflow: auto; }
+        .sg-city { background: var(--sg-panel); border-radius: 10px; padding: 10px 12px; }
+        .sg-city-head { display: flex; align-items: center; gap: 8px; }
+        .sg-city-name { font-weight: 600; flex: 1; }
+        .sg-city-km { color: var(--sg-muted); font-size: .75rem; }
+        .sg-show { padding: 2px 8px; font-size: .72rem; }
+        .sg-leads { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: .85rem; }
+        .sg-leads a { color: var(--sg-text); text-decoration: underline; text-decoration-color: rgba(148,163,184,.5); text-underline-offset: 2px; }
+        .sg-leads a:hover { color: var(--sg-accent); }
+        .sg-prio { display: inline-block; min-width: 1.6em; text-align: center; margin-right: 6px; border-radius: 999px; background: rgba(94,234,212,.15); color: var(--sg-accent); font-size: .72rem; font-weight: 700; }
+        .sg-legend { display: flex; gap: 14px; color: var(--sg-muted); font-size: .75rem; }
+        .sg-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+        @media (prefers-reduced-motion: reduce) { .sg-root * { transition: none !important; animation: none !important; } }
+    </style>
+    <div class="sg-card">
+        <div class="sg-head">
+            <h2 id="sg-title">Top-priority leads around the world</h2>
+            <p class="sg-hint" id="sg-help">Drag the globe or focus it and use the arrow keys (Shift for bigger steps). Home or R resets.</p>
+        </div>
+        <div class="sg-layout">
+            <div class="sg-stage" data-globe-stage>
+                <canvas tabindex="0" role="img" aria-describedby="sg-help"
+                        aria-label="Globe with arcs from the {{ globe.office.city }} office to top-priority lead cities. The same information is in the city list."></canvas>
+                <div class="sg-controls">
+                    <button type="button" class="sg-btn" data-globe-reset>Reset view</button>
+                    <span class="sg-legend"><span><i style="background:var(--sg-office)"></i>Office</span><span><i style="background:var(--sg-accent)"></i>Lead city</span></span>
+                </div>
+                <p class="sg-status" data-globe-status role="status" aria-live="polite"></p>
+            </div>
+            <div>
+                <h3 class="sr-only">City list</h3>
+                <ul class="sg-list" data-globe-list>
+                    {% for city in globe.cities %}
+                        <li class="sg-city">
+                            <div class="sg-city-head"><span class="sg-city-name">{{ city.city }}{% if city.is_office %} (office){% endif %}{% if city.country %}, {{ city.country }}{% endif %}</span></div>
+                            <ul class="sg-leads">
+                                {% for r in city.leads %}
+                                    <li><span class="sg-prio" title="Priority">{{ r.priority }}</span><a href="{{ r.url }}">{{ r.lead }}</a></li>
+                                {% endfor %}
+                            </ul>
+                        </li>
+                    {% empty %}
+                        <li class="sg-city">No leads with priority 7 or higher yet. Set priority on a lead to see it here.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    {{ globe.data|json_script:"sg-data" }}
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+    <script>
+{% include "admin/partials/globe.js" %}
+    (function () {
+        var root = document.querySelector("[data-globe]");
+        var data = JSON.parse(document.getElementById("sg-data").textContent);
+        if (data.routes.length) { window.ShannovaGlobe.mount(root, data); }
+        else { root.querySelector("[data-globe-stage]").hidden = true; }
+    })();
+    </script>
+</section>

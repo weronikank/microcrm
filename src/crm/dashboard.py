@@ -11,6 +11,7 @@ from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
 
+from crm.globe import OFFICE, get_globe_routes
 from leads.models import Action, City, GmailConnection, Lead, LeadType, ResearchJob, Tag
 
 
@@ -315,6 +316,30 @@ def _get_chart_data() -> dict[str, t.Any]:
     }
 
 
+def _get_globe_context() -> dict[str, t.Any]:
+    """Office, routes and grouped cities for the lead globe."""
+    routes = get_globe_routes()
+    groups: dict[str, dict[str, t.Any]] = {}
+    for r in routes:
+        key = f"{r['city']}|{r['country']}" if r["lat"] is not None else "__none__"
+        g = groups.setdefault(
+            key,
+            {
+                "city": r["city"] if r["lat"] is not None else "Location not verified",
+                "country": r["country"] if r["lat"] is not None else "",
+                "is_office": r["city"] == OFFICE["city"] and r["lat"] is not None,
+                "leads": [],
+            },
+        )
+        g["leads"].append(r)
+    ordered = sorted(groups.values(), key=lambda g: (not g["is_office"], g["city"] == "Location not verified"))
+    return {
+        "office": OFFICE,
+        "cities": ordered,
+        "data": {"office": OFFICE, "routes": routes},
+    }
+
+
 def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[str, t.Any]:
     """Prepare custom variables for the admin dashboard.
 
@@ -426,6 +451,7 @@ def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[
                 "top_tags": _get_top_tags(limit=10),
                 "leads_by_segment": _get_leads_by_segment(),
                 "top_priority_leads": _get_top_priority_leads(limit=10),
+                "globe": _get_globe_context(),
                 "upcoming_actions": upcoming_actions,
                 "system_health": _get_system_health(days=7),
                 "system_info": _get_system_info(),

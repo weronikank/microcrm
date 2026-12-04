@@ -1,0 +1,41 @@
+import pytest
+from django.test import Client
+
+from crm.dashboard import _get_globe_context
+from leads.models import City, Lead
+
+pytestmark = pytest.mark.django_db
+
+
+def _lead(name: str, city: City | None, priority: int, **kw: object) -> Lead:
+    return Lead.objects.create(name=name, city=city, priority=priority, **kw)
+
+
+def test_globe_routes_group_by_city_and_skip_low_priority() -> None:
+    dublin = City.objects.create(name="Dublin", country="Ireland", iso2="IE")
+    paris = City.objects.create(name="paris", country="France", iso2="FR")
+    nowhere = City.objects.create(name="Atlantis", country="Sea", iso2="XX")
+    _lead("Office lead", dublin, 9)
+    _lead("Paris lead", paris, 7)
+    _lead("Lost lead", paris, 9, status=Lead.Status.LOST)
+    _lead("DNC lead", paris, 9, do_not_contact=True)
+    _lead("Unknown city", nowhere, 8)
+    _lead("Low", paris, 6)
+
+    ctx = _get_globe_context()
+    routes = ctx["data"]["routes"]
+    assert [r["lead"] for r in routes] == ["Office lead", "Unknown city", "Paris lead"]
+    paris_route = next(r for r in routes if r["lead"] == "Paris lead")
+    assert paris_route["lat"] == pytest.approx(48.8566)
+    assert next(r for r in routes if r["lead"] == "Unknown city")["lat"] is None
+    names = [c["city"] for c in ctx["cities"]]
+    assert names[0] == "Dublin" and ctx["cities"][0]["is_office"]
+    assert names[-1] == "Location not verified"
+
+
+def test_dashboard_renders_globe(admin_client: Client) -> None:
+    city = City.objects.create(name="Berlin", country="Germany", iso2="DE")
+    _lead("Globe lead", city, 8)
+    html = admin_client.get("/admin/").content.decode()
+    assert "Top-priority leads around the world" in html
+    assert "ShannovaGlobe" in html and "Globe lead" in html
