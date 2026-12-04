@@ -116,3 +116,33 @@ html.dark input, html.dark select, html.dark textarea { border-radius: 12px !imp
 .nova-up { color: #f0abfc; }
 html.dark #content-main .h-2.rounded-full > div,
 html.dark #content-main .rounded-full.bg-primary-600 { background: linear-gradient(90deg, #7c3aed, #f0abfc) !important; }
+
+/* Soft glow that follows the cursor (mouse only, off for reduced motion) */
+.nova-cursor-glow {
+  position: fixed; left: 0; top: 0; width: 520px; height: 520px; margin: -260px 0 0 -260px;
+  border-radius: 50%; pointer-events: none; z-index: 9999; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.16) 0%, rgba(240, 171, 252, 0.07) 35%, transparent 70%);
+  transition: opacity 0.4s; will-change: transform;
+}
+.nova-cursor-glow.on { opacity: 1; }
+@media (hover: none), (prefers-reduced-motion: reduce) { .nova-cursor-glow { display: none; } }
+
+/* Cards: a cute violet glow on hover */
+html.dark #content-main .rounded-lg,
+html.dark .sg-card,
+html.dark .sg-city {
+  transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s ease !important;
+}
+html.dark #content-main .rounded-lg:hover,
+html.dark .sg-card:hover {
+  border-color: rgba(240, 171, 252, 0.45) !important;
+  box-shadow:
+    0 0 0 1px rgba(196, 181, 253, 0.25),
+    0 0 28px -4px rgba(167, 139, 250, 0.45),
+    0 0 60px -12px rgba(240, 171, 252, 0.35) !important;
+  transform: translateY(-2px);
+}
+html.dark #content-main .rounded-lg .rounded-lg:hover,
+html.dark .sg-card:hover { transform: none; }
+html.dark .sg-city:hover { border-color: rgba(240, 171, 252, 0.4) !important; box-shadow: 0 0 18px -6px rgba(167, 139, 250, 0.6); }
+@media (prefers-reduced-motion: reduce) { html.dark #content-main .rounded-lg:hover { transform: none; } }

@@ -204,6 +204,7 @@ UNFOLD = {
         lambda request: "https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap",
         lambda request: "/static/nova.css",
     ],
+    "SCRIPTS": [lambda request: "/static/nova.js"],
     "COLORS": {
         "base": {
             "50": "248 247 252",
