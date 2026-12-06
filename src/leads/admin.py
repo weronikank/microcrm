@@ -569,8 +569,8 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         "set_temp_warm",
         "set_temp_hot",
     ]
+    actions_detail = ["send_email_detail"]
     actions_submit_line = [
-        "send_email_detail",
         "log_contact",
         "mark_contacted",
         "mark_converted",
@@ -1044,9 +1044,9 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
 
     # Submit line actions for change view
     @action(description="Send Email", url_path="send-email-detail", icon="mail", variant="primary")  # type: ignore[untyped-decorator]
-    def send_email_detail(self, request: HttpRequest, instance: models.Lead) -> HttpResponse:
-        """Open the send-email form for this lead."""
-        return redirect(reverse("admin:leads_lead_send_email", args=[instance.id]))
+    def send_email_detail(self, request: HttpRequest, object_id: int | str) -> HttpResponse:
+        """Open the send-email form for this lead (header button on the lead page)."""
+        return redirect(reverse("admin:leads_lead_send_email", args=[int(object_id)]))
 
     @action(description="Log Contact", url_path="log-contact", icon="event", variant="info")  # type: ignore[untyped-decorator]
     def log_contact(self, request: HttpRequest, instance: models.Lead) -> HttpResponse:

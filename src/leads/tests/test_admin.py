@@ -656,7 +656,7 @@ class TestLeadSubmitLineActions:
     def test_send_email_detail_opens_send_form(
         self, lead_admin: LeadAdmin, admin_request: HttpRequest, lead: models.Lead
     ) -> None:
-        response = lead_admin.send_email_detail(admin_request, lead)
+        response = lead_admin.send_email_detail(admin_request, lead.id)
 
         assert response.status_code == 302
         assert response["Location"] == f"/admin/leads/lead/{lead.id}/send-email/"
