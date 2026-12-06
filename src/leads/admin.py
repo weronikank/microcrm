@@ -839,6 +839,7 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
 
         sender = _get_sender(t.cast(User, request.user))
         gmail_connected = sender is not None  # template flag: "can send as you"
+        sender_via = "Resend" if isinstance(sender, models.ResendSender) else "Gmail"
         from_email = sender.email if sender else settings.DEFAULT_FROM_EMAIL
 
         context = {
@@ -848,6 +849,7 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             "form": form,
             "from_email": from_email,
             "gmail_connected": gmail_connected,
+            "sender_via": sender_via,
             "used_template_ids": used_template_ids,
             "templates_by_language": templates_by_language,
             "next_action": next_action_data,

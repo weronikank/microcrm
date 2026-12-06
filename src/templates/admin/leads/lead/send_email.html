@@ -293,7 +293,7 @@
             <div class="readonly-field">
                 {{ from_email }}
                 {% if gmail_connected %}
-                    <span style="background: #10b981; color: white; padding: 1px 6px; border-radius: 3px; font-size: 0.75em; margin-left: 6px;">via Gmail</span>
+                    <span style="background: #10b981; color: white; padding: 1px 6px; border-radius: 3px; font-size: 0.75em; margin-left: 6px;">via {{ sender_via|default:"Gmail" }}</span>
                 {% endif %}
             </div>
         </div>
