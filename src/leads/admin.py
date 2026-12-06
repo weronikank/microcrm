@@ -513,6 +513,7 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         "display_next_action",
         "display_value",
     ]
+    list_display_links = ["display_priority", "display_name_with_notes"]
     list_filter = [
         CountryFilter,
         CityByCountryFilter,
