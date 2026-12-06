@@ -653,6 +653,14 @@ class TestLeadSubmitLineActions:
     def lead_admin(self, site: AdminSite) -> LeadAdmin:
         return LeadAdmin(models.Lead, site)
 
+    def test_send_email_detail_opens_send_form(
+        self, lead_admin: LeadAdmin, admin_request: HttpRequest, lead: models.Lead
+    ) -> None:
+        response = lead_admin.send_email_detail(admin_request, lead)
+
+        assert response.status_code == 302
+        assert response["Location"] == f"/admin/leads/lead/{lead.id}/send-email/"
+
     def test_log_contact(self, lead_admin: LeadAdmin, admin_request: HttpRequest, lead: models.Lead) -> None:
         lead.last_contact = None
         lead.save()

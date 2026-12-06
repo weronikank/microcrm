@@ -569,7 +569,14 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         "set_temp_warm",
         "set_temp_hot",
     ]
-    actions_submit_line = ["log_contact", "mark_contacted", "mark_converted", "mark_lost", "mark_do_not_contact"]
+    actions_submit_line = [
+        "send_email_detail",
+        "log_contact",
+        "mark_contacted",
+        "mark_converted",
+        "mark_lost",
+        "mark_do_not_contact",
+    ]
 
     # NOTE: the legacy "Contact" fieldset (email/phone/telegram/instagram/website)
     # has been removed in Phase 3. Contact info is now managed via the ContactInline.
@@ -1036,6 +1043,11 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         self.message_user(request, f"Updated {queryset.count()} leads to Hot", messages.SUCCESS)
 
     # Submit line actions for change view
+    @action(description="Send Email", url_path="send-email-detail", icon="mail", variant="primary")  # type: ignore[untyped-decorator]
+    def send_email_detail(self, request: HttpRequest, instance: models.Lead) -> HttpResponse:
+        """Open the send-email form for this lead."""
+        return redirect(reverse("admin:leads_lead_send_email", args=[instance.id]))
+
     @action(description="Log Contact", url_path="log-contact", icon="event", variant="info")  # type: ignore[untyped-decorator]
     def log_contact(self, request: HttpRequest, instance: models.Lead) -> HttpResponse:
         """Set last_contact to today."""
