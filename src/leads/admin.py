@@ -186,16 +186,20 @@ def _lead_email_options(lead: models.Lead) -> list[dict[str, t.Any]]:
 
 
 def _suggest_template(lead: models.Lead) -> models.EmailTemplate | None:
-    """Pick the segment's first email, or its follow-up once something has been sent.
+    """Pick the next email in the lead's segment sequence.
 
-    Templates are matched by name, e.g. "Data seller 1 - ..." and "Data seller 2 - ...".
+    Templates are matched by name: "Data seller 1 - ...", "Data seller 2 - ..." and so on. A lead that has had
+    N emails gets step N+1; once the sequence runs out, the last step is suggested.
     """
     if not lead.segment:
         return None
-    already_sent = models.EmailSent.objects.filter(lead=lead).exclude(status=models.EmailSent.Status.FAILED).exists()
-    step = "2" if already_sent else "1"
-    prefix = f"{lead.get_segment_display()} {step}"
-    return models.EmailTemplate.objects.filter(name__istartswith=prefix).order_by("name").first()
+    label = lead.get_segment_display()
+    sent = models.EmailSent.objects.filter(lead=lead).exclude(status=models.EmailSent.Status.FAILED).count()
+    sequence = models.EmailTemplate.objects.filter(name__istartswith=f"{label} ").order_by("name")
+    steps = [template for template in sequence if template.name[len(label) + 1 :].split(" ", 1)[0].isdigit()]
+    if not steps:
+        return None
+    return steps[min(sent, len(steps) - 1)]
 
 
 def _save_new_recipients(lead: models.Lead, emails: list[str]) -> int:

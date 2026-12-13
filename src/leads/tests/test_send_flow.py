@@ -42,6 +42,11 @@ def test_suggest_template_follows_segment_and_history(
     )
     assert _suggest_template(lead) == follow
 
+    models.EmailSent.objects.create(
+        lead=lead, subject="Re", body="Again", to=["x@example.com"], status=models.EmailSent.Status.SENT
+    )
+    assert _suggest_template(lead) == follow  # the sequence has run out, so the last step stays suggested
+
 
 def test_suggest_template_needs_a_segment(
     lead: models.Lead, seller_templates: tuple[models.EmailTemplate, models.EmailTemplate]
