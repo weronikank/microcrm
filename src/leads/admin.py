@@ -462,7 +462,7 @@ class ActionInline(TabularInline):  # type: ignore[misc]
 
     model = models.Action
     extra = 1
-    fields = ["name", "notes", "status", "due_date", "completed_at"]
+    fields = ["name", "notes", "status", "due_date", "assigned_to", "completed_at"]
     readonly_fields = ["completed_at"]
     ordering = ["-created_at"]
     formfield_overrides = {
@@ -1400,8 +1400,16 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
 class ActionAdmin(ModelAdmin, SimpleHistoryAdmin):  # type: ignore[misc]
     """Admin for Action model."""
 
-    list_display = ["name", "lead_link", "display_status", "display_notes", "display_due_date", "created_at"]
-    list_filter = ["status", ("due_date", RangeDateFilter), ("created_at", RangeDateFilter)]
+    list_display = [
+        "name",
+        "lead_link",
+        "display_status",
+        "assigned_to",
+        "display_notes",
+        "display_due_date",
+        "created_at",
+    ]
+    list_filter = ["status", "assigned_to", ("due_date", RangeDateFilter), ("created_at", RangeDateFilter)]
     search_fields = ["name", "notes", "lead__name"]
     autocomplete_fields = ["lead"]
     readonly_fields = ["created_at", "updated_at"]
@@ -1410,8 +1418,14 @@ class ActionAdmin(ModelAdmin, SimpleHistoryAdmin):  # type: ignore[misc]
     actions = ["mark_completed_bulk", "mark_cancelled_bulk"]
     actions_submit_line = ["mark_completed_single"]
 
+    def get_changeform_initial_data(self, request: HttpRequest) -> dict[str, t.Any]:
+        """New tasks are yours unless you pick someone else."""
+        initial: dict[str, t.Any] = super().get_changeform_initial_data(request)
+        initial.setdefault("assigned_to", request.user.pk)
+        return initial
+
     fieldsets = (
-        (None, {"fields": ("lead", "name", "notes", "status", "due_date", "completed_at")}),
+        (None, {"fields": ("lead", "name", "notes", "status", "due_date", "assigned_to", "completed_at")}),
         ("Timestamps", {"fields": ("created_at", "updated_at"), "classes": ["collapse"]}),
     )
 

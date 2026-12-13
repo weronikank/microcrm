@@ -1315,6 +1315,7 @@ def mark_message_sent(message: OutreachMessage, user: User | None = None) -> Out
             name=f"Follow up {message.get_channel_display()} DM",
             notes=f"Follow up on outreach message #{message.pk}",
             due_date=today + timedelta(days=FOLLOW_UP_DAYS),
+            assigned_to=message.sent_by,
         )
     return message
 
@@ -1789,6 +1790,7 @@ def _apply_sent_effects(lead: Lead, email_sent: EmailSent) -> None:
         name="Follow up email",
         notes=f"Follow up on email #{email_sent.pk}",
         due_date=today + timedelta(days=FOLLOW_UP_DAYS),
+        assigned_to=email_sent.sent_by,
     )
 
 

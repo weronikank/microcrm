@@ -1,0 +1,78 @@
+{# The signed-in user's own day: their tasks, progress, activity and queue. #}
+{% if me %}
+<section class="nova-myday" aria-label="Your day">
+    <div class="nova-glow nova-spot nova-tasks" id="my-tasks">
+        <div class="nova-card-head">
+            <h2>Your tasks</h2>
+            <div class="nova-card-tools">
+                <a href="{{ me.all_tasks_url }}" class="nova-link">All</a>
+                <a href="{{ me.add_task_url }}" class="nova-add" title="Add a task" aria-label="Add a task">+</a>
+            </div>
+        </div>
+        {% if me.tasks %}
+        <ul class="nova-task-list">
+            {% for task in me.tasks %}
+            <li class="nova-task{% if task.overdue %} is-overdue{% endif %}">
+                <form method="post" action="{{ task.done_url }}">
+                    {% csrf_token %}
+                    <button type="submit" class="nova-check" title="Mark done" aria-label="Mark {{ task.name }} as done"></button>
+                </form>
+                <div class="nova-task-main">
+                    <a href="{{ task.url }}" class="nova-task-name">{{ task.name }}</a>
+                    <a href="{{ task.lead_url }}" class="nova-task-lead">{{ task.lead }}</a>
+                </div>
+                <span class="nova-task-when">
+                    {% if task.overdue %}Overdue{% elif task.due_today %}Today{% elif task.due %}{{ task.due|date:"j M" }}{% else %}No date{% endif %}{% if task.shared %} · shared{% endif %}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="nova-empty">Nothing on your list. <a href="{{ me.add_task_url }}" class="nova-link">Add a task</a></p>
+        {% endif %}
+    </div>
+
+    <div class="nova-glow nova-spot nova-progress">
+        <div class="nova-card-head"><h2>This week</h2></div>
+        <div class="nova-ring-wrap">
+            <svg viewBox="0 0 120 120" class="nova-ring" role="img" aria-label="{{ me.week.percent }}% of this week's tasks done">
+                <defs>
+                    <linearGradient id="novaRingGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#bef264"/>
+                        <stop offset="100%" stop-color="#16a34a"/>
+                    </linearGradient>
+                </defs>
+                <circle cx="60" cy="60" r="52" class="nova-ring-track"/>
+                <circle cx="60" cy="60" r="52" class="nova-ring-fill" stroke-dasharray="{{ me.week.ring }} 400" transform="rotate(-90 60 60)"/>
+            </svg>
+            <div class="nova-ring-num"><span>{{ me.week.percent }}</span><small>%</small></div>
+        </div>
+        <div class="nova-mini-stats">
+            <div><b>{{ me.week.done }}</b><span>tasks done</span></div>
+            <div><b>{{ me.week.total }}</b><span>due this week</span></div>
+        </div>
+    </div>
+
+    <div class="nova-glow nova-spot nova-activity">
+        <div class="nova-card-head">
+            <h2>Your outreach</h2>
+            <span class="nova-muted">Last 7 days · {{ me.week.sent_this_week }} sent this week</span>
+        </div>
+        <div class="nova-bars" role="img" aria-label="Emails and DMs you sent per day">
+            {% for day in me.week.activity %}
+            <div class="nova-bar-col{% if day.today %} is-today{% endif %}">
+                <span class="nova-bar-count">{{ day.count }}</span>
+                <div class="nova-bar-track"><div class="nova-bar" style="height: {{ day.height }}%"></div></div>
+                <span class="nova-bar-label">{{ day.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="nova-glow nova-spot nova-queue">
+        <div class="nova-card-head"><h2>Ready for you</h2></div>
+        <a href="{{ me.drafts_url }}" class="nova-queue-row"><b>{{ me.drafts }}</b><span>email drafts to send</span></a>
+        <a href="{{ me.dms_url }}" class="nova-queue-row"><b>{{ me.dms }}</b><span>DMs to send</span></a>
+    </div>
+</section>
+{% endif %}

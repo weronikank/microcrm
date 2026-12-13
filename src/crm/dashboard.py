@@ -5,14 +5,29 @@ import typing as t
 from datetime import date, timedelta
 
 from django.conf import settings
-from django.contrib.auth.models import AnonymousUser
-from django.db.models import Count
-from django.http import HttpRequest
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.models import AnonymousUser, User
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, F, Q
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from crm.globe import OFFICE, get_globe_routes
-from leads.models import Action, City, GmailConnection, Lead, LeadType, ResearchJob, Tag
+from leads.models import (
+    Action,
+    City,
+    EmailDraft,
+    EmailSent,
+    GmailConnection,
+    Lead,
+    LeadType,
+    OutreachMessage,
+    ResearchJob,
+    Tag,
+)
 
 
 def _get_leads_by_status() -> dict[str, int]:
@@ -343,6 +358,94 @@ def _get_globe_context() -> dict[str, t.Any]:
     }
 
 
+OPEN_TASK = [Action.Status.PENDING, Action.Status.IN_PROGRESS]
+
+
+def _my_tasks(user: User, today: date, limit: int = 8) -> list[dict[str, t.Any]]:
+    """Open tasks assigned to the user, plus unassigned ones, soonest first."""
+    tasks = (
+        Action.objects.filter(status__in=OPEN_TASK)
+        .filter(Q(assigned_to=user) | Q(assigned_to__isnull=True))
+        .select_related("lead")
+        .order_by(F("due_date").asc(nulls_last=True), "created_at")[:limit]
+    )
+    return [
+        {
+            "id": task.pk,
+            "name": task.name,
+            "lead": task.lead.name,
+            "lead_url": reverse("admin:leads_lead_change", args=[task.lead_id]),
+            "url": reverse("admin:leads_action_change", args=[task.pk]),
+            "done_url": reverse("dashboard_task_done", args=[task.pk]),
+            "due": task.due_date,
+            "overdue": bool(task.due_date and task.due_date < today),
+            "due_today": task.due_date == today,
+            "in_progress": task.status == Action.Status.IN_PROGRESS,
+            "shared": task.assigned_to_id is None,
+        }
+        for task in tasks
+    ]
+
+
+def _my_week(user: User, today: date) -> dict[str, t.Any]:
+    """Tasks done this week and emails/DMs sent per day over the last 7 days."""
+    week_start = today - timedelta(days=today.weekday())
+    week_end = week_start + timedelta(days=6)
+    mine = Action.objects.filter(assigned_to=user)
+    done = mine.filter(status=Action.Status.COMPLETED, completed_at__date__gte=week_start).count()
+    still_due = mine.filter(status__in=OPEN_TASK, due_date__lte=week_end).count()
+    total = done + still_due
+    percent = round(100 * done / total) if total else 0
+
+    days = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
+    since = days[0]
+    emails = EmailSent.objects.filter(sent_by=user, status=EmailSent.Status.SENT, sent_at__date__gte=since).values_list(
+        "sent_at__date", flat=True
+    )
+    dms = OutreachMessage.objects.filter(
+        sent_by=user, status=OutreachMessage.Status.SENT, sent_at__date__gte=since
+    ).values_list("sent_at__date", flat=True)
+    counts = dict.fromkeys(days, 0)
+    for day in [*emails, *dms]:
+        if day in counts:
+            counts[day] += 1
+    peak = max(counts.values()) or 1
+    activity = [
+        {
+            "label": day.strftime("%a"),
+            "count": counts[day],
+            "height": round(100 * counts[day] / peak),
+            "today": day == today,
+        }
+        for day in days
+    ]
+    return {
+        "done": done,
+        "total": total,
+        "percent": percent,
+        "ring": round(2 * 3.14159 * 52 * percent / 100, 1),
+        "activity": activity,
+        "sent_this_week": sum(counts[day] for day in days if day >= week_start),
+    }
+
+
+def _get_my_day(user: User) -> dict[str, t.Any]:
+    """Everything on the dashboard that is about the signed-in user."""
+    today = timezone.localdate()
+    drafts_url = reverse("admin:leads_emaildraft_changelist")
+    messages_url = reverse("admin:leads_outreachmessage_changelist")
+    return {
+        "tasks": _my_tasks(user, today),
+        "add_task_url": reverse("admin:leads_action_add"),
+        "all_tasks_url": reverse("admin:leads_action_changelist") + f"?assigned_to__id__exact={user.pk}",
+        "week": _my_week(user, today),
+        "drafts": EmailDraft.objects.filter(assigned_to=user).count(),
+        "drafts_url": f"{drafts_url}?assigned_to__id__exact={user.pk}",
+        "dms": OutreachMessage.objects.filter(assigned_to=user, status=OutreachMessage.Status.DRAFT).count(),
+        "dms_url": f"{messages_url}?assigned_to__id__exact={user.pk}&status__exact=draft",
+    }
+
+
 def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[str, t.Any]:
     """Prepare custom variables for the admin dashboard.
 
@@ -460,8 +563,26 @@ def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[
                 "system_info": _get_system_info(),
                 "recent_research_jobs": _get_recent_research_jobs(limit=5),
                 "gmail": gmail_status,
+                "me": _get_my_day(user) if isinstance(user, User) else None,
             }
         }
     )
 
     return context
+
+
+@require_POST
+@staff_member_required
+def task_done_view(request: HttpRequest, pk: int) -> HttpResponse:
+    """Tick a task off from the dashboard (yours, unassigned, or any if superuser)."""
+    task = get_object_or_404(Action, pk=pk)
+    user = request.user
+    if task.assigned_to_id not in (None, user.pk) and not user.is_superuser:
+        raise PermissionDenied
+    if task.status in OPEN_TASK:
+        task.status = Action.Status.COMPLETED
+        task.completed_at = timezone.now()
+        if task.assigned_to_id is None and isinstance(user, User):
+            task.assigned_to = user
+        task.save(update_fields=["status", "completed_at", "assigned_to", "updated_at"])
+    return redirect(reverse("admin:index") + "#my-tasks")

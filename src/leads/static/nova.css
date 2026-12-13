@@ -2,24 +2,24 @@
    Colours come from UNFOLD["COLORS"] in settings.py; this file adds the glow, glass and type. */
 
 :root {
-  --nova-bg: #06100a;
-  --nova-glass: linear-gradient(180deg, rgba(20, 38, 27, 0.72), rgba(9, 20, 13, 0.86));
+  --nova-bg: #03110c;
+  --nova-glass: linear-gradient(180deg, rgba(12, 45, 34, 0.72), rgba(4, 20, 15, 0.86));
   --nova-line: rgba(255, 255, 255, 0.07);
-  --nova-ink: #eef6f0;
-  --nova-muted: #9db5a5;
-  --nova-violet: #16a34a;
-  --nova-lilac: #86efac;
-  --nova-pink: #a3e635;
-  --nova-grad: linear-gradient(90deg, #4ade80 0%, #bef264 100%);
-  --nova-display: "Poppins", "Inter", system-ui, sans-serif;
+  --nova-ink: #eef7f1;
+  --nova-muted: #9fbfb1;
+  --nova-violet: #29a87a;
+  --nova-lilac: #91ddb5;
+  --nova-pink: #91ddb5;
+  --nova-grad: linear-gradient(90deg, #29a87a 0%, #e7f7d4 100%);
+  --nova-display: "Helvetica Neue", "Inter", Helvetica, Arial, sans-serif;
 }
 
 /* Page: green glow over near-black */
 html.dark body,
 html.dark #main {
   background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(21, 128, 61, 0.28), transparent 60%),
-    radial-gradient(900px 500px at 10% 110%, rgba(132, 204, 22, 0.12), transparent 60%),
+    radial-gradient(1200px 600px at 85% -10%, rgba(20, 92, 67, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgba(41, 168, 122, 0.12), transparent 60%),
     var(--nova-bg) !important;
   background-attachment: fixed !important;
 }
@@ -29,14 +29,14 @@ html.dark #main > div:first-child { background: transparent !important; border-c
 html.dark #nav-sidebar,
 html.dark #nav-sidebar-inner,
 html.dark #page > div:first-child > div > div {
-  background: rgba(8, 18, 12, 0.78) !important;
+  background: rgba(4, 18, 13, 0.78) !important;
   border-color: var(--nova-line) !important;
   backdrop-filter: blur(16px);
 }
 html.dark #nav-sidebar a.active,
 html.dark #nav-sidebar a[class*="bg-base-100"],
 html.dark #nav-sidebar a[class*="text-primary"] {
-  background: linear-gradient(90deg, rgba(22, 163, 74, 0.35), rgba(22, 163, 74, 0.08)) !important;
+  background: linear-gradient(90deg, rgba(41, 168, 122, 0.35), rgba(41, 168, 122, 0.08)) !important;
   border-radius: 12px;
   color: #fff !important;
 }
@@ -51,7 +51,7 @@ html.dark .nova-card {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.8) !important;
   backdrop-filter: blur(14px);
 }
-html.dark #content-main .rounded-lg:hover { border-color: rgba(74, 222, 128, 0.35) !important; }
+html.dark #content-main .rounded-lg:hover { border-color: rgba(41, 168, 122, 0.35) !important; }
 html.dark #content-main .rounded-lg .rounded-lg { background: rgba(255, 255, 255, 0.03) !important; border-radius: 14px !important; box-shadow: none !important; }
 html.dark #content-main .border-t,
 html.dark #content-main .border-b { border-color: var(--nova-line) !important; }
@@ -80,16 +80,16 @@ html.dark #content-main .text-gray-500 { color: var(--nova-muted) !important; }
   background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
   transition: background 0.2s, border-color 0.2s;
 }
-.nova-pill:hover { border-color: rgba(74, 222, 128, 0.6); background: rgba(22, 163, 74, 0.16); }
-.nova-pill:first-child { background: linear-gradient(90deg, #15803d, #22c55e); border-color: transparent; box-shadow: 0 8px 24px -10px rgba(22, 163, 74, 0.8); }
+.nova-pill:hover { border-color: rgba(41, 168, 122, 0.6); background: rgba(41, 168, 122, 0.16); }
+.nova-pill:first-child { background: linear-gradient(90deg, #145c43, #29a87a); border-color: transparent; box-shadow: 0 8px 24px -10px rgba(41, 168, 122, 0.8); }
 .nova-pill:focus-visible { outline: 2px solid var(--nova-lilac); outline-offset: 2px; }
 
 /* Lists inside cards: soft rows */
 html.dark #content-main a.block:hover,
-html.dark #content-main li:hover { background-color: rgba(74, 222, 128, 0.06); }
+html.dark #content-main li:hover { background-color: rgba(41, 168, 122, 0.06); }
 
 /* Buttons and form controls site-wide */
-html.dark .bg-primary-600 { background: linear-gradient(90deg, #15803d, #22c55e) !important; }
+html.dark .bg-primary-600 { background: linear-gradient(90deg, #145c43, #29a87a) !important; }
 html.dark input, html.dark select, html.dark textarea { border-radius: 12px !important; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
@@ -97,35 +97,35 @@ html.dark input, html.dark select, html.dark textarea { border-radius: 12px !imp
 /* Pipeline funnel: striped green bars */
 .nova-funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .nova-funnel-row { display: grid; color: inherit !important; text-decoration: none; padding: 4px 8px; margin: 0 -8px; border-radius: 12px; transition: background .2s; }
-.nova-funnel-row:hover { background: rgba(74, 222, 128, 0.1); }
-.nova-funnel-row:focus-visible { outline: 2px solid #bef264; outline-offset: 2px; }
+.nova-funnel-row:hover { background: rgba(41, 168, 122, 0.1); }
+.nova-funnel-row:focus-visible { outline: 2px solid #e7f7d4; outline-offset: 2px; }
 .nova-funnel-row { grid-template-columns: minmax(84px, 140px) minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 0.88rem; }
 .nova-funnel li { display: block; grid-template-columns: minmax(84px, 140px) minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 0.88rem; }
-.nova-funnel-label { color: #d4e6da; }
+.nova-funnel-label { color: #d3ebdf; }
 .nova-funnel-track { height: 22px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); overflow: hidden; }
 .nova-funnel-bar {
   display: block; height: 100%; border-radius: 999px;
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0 6px, transparent 6px 12px),
-    linear-gradient(90deg, #15803d, #86efac);
+    linear-gradient(90deg, #145c43, #91ddb5);
 }
-.nova-funnel-bar.is-lost { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 6px, transparent 6px 12px), #2a3a30; }
-.nova-funnel-num { color: #9db5a5; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.5em; text-align: right; }
+.nova-funnel-bar.is-lost { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 6px, transparent 6px 12px), #1f3d32; }
+.nova-funnel-num { color: #9fbfb1; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.5em; text-align: right; }
 @media (max-width: 600px) { .nova-funnel-row { grid-template-columns: 1fr auto; } .nova-funnel-track { grid-column: 1 / -1; grid-row: 2; } }
 
 /* Priority badges and small accents */
 .nova-badge, .nova-badge-hot { min-width: 1.9em; text-align: center; }
-.nova-badge { background: rgba(134, 239, 172, 0.14); color: #bbf7d0; }
-.nova-badge-hot { background: linear-gradient(90deg, #15803d, #65a30d); color: #fff; box-shadow: 0 4px 14px -6px rgba(101, 163, 13, 0.8); }
-.nova-up { color: #bef264; }
+.nova-badge { background: rgba(145, 221, 181, 0.14); color: #c9efd9; }
+.nova-badge-hot { background: linear-gradient(90deg, #145c43, #29a87a); color: #fff; box-shadow: 0 4px 14px -6px rgba(41, 168, 122, 0.8); }
+.nova-up { color: #e7f7d4; }
 html.dark #content-main .h-2.rounded-full > div,
-html.dark #content-main .rounded-full.bg-primary-600 { background: linear-gradient(90deg, #15803d, #bef264) !important; }
+html.dark #content-main .rounded-full.bg-primary-600 { background: linear-gradient(90deg, #145c43, #e7f7d4) !important; }
 
 /* Soft glow that follows the cursor (mouse only, off for reduced motion) */
 .nova-cursor-glow {
   position: fixed; left: 0; top: 0; width: 520px; height: 520px; margin: -260px 0 0 -260px;
   border-radius: 50%; pointer-events: none; z-index: 9999; opacity: 0; mix-blend-mode: screen;
-  background: radial-gradient(circle, rgba(74, 222, 128, 0.16) 0%, rgba(190, 242, 100, 0.07) 35%, transparent 70%);
+  background: radial-gradient(circle, rgba(41, 168, 122, 0.16) 0%, rgba(145, 221, 181, 0.07) 35%, transparent 70%);
   transition: opacity 0.4s; will-change: transform;
 }
 .nova-cursor-glow.on { opacity: 1; }
@@ -139,23 +139,23 @@ html.dark .sg-city {
 }
 html.dark #content-main .rounded-lg:hover,
 html.dark .sg-card:hover {
-  border-color: rgba(190, 242, 100, 0.45) !important;
+  border-color: rgba(145, 221, 181, 0.45) !important;
   box-shadow:
-    0 0 0 1px rgba(134, 239, 172, 0.25),
-    0 0 28px -4px rgba(74, 222, 128, 0.45),
-    0 0 60px -12px rgba(190, 242, 100, 0.35) !important;
+    0 0 0 1px rgba(145, 221, 181, 0.25),
+    0 0 28px -4px rgba(41, 168, 122, 0.45),
+    0 0 60px -12px rgba(145, 221, 181, 0.35) !important;
   transform: translateY(-2px);
 }
 html.dark #content-main .rounded-lg .rounded-lg:hover,
 html.dark .sg-card:hover { transform: none; }
-html.dark .sg-city:hover { border-color: rgba(190, 242, 100, 0.4) !important; box-shadow: 0 0 18px -6px rgba(74, 222, 128, 0.6); }
+html.dark .sg-city:hover { border-color: rgba(145, 221, 181, 0.4) !important; box-shadow: 0 0 18px -6px rgba(41, 168, 122, 0.6); }
 @media (prefers-reduced-motion: reduce) { html.dark #content-main .rounded-lg:hover { transform: none; } }
 
 /* Cursor spotlight across the dashboard grid.
    One pointer position; every card paints the part of the same glow that falls on it,
    so the light carries across the gaps. Surface glow sits under the content, border glow on the edge.
    Tune with --spot-size, --spot-rgb and --spot-intensity on [data-spotlight]. */
-[data-spotlight] { --spot-size: 380px; --spot-rgb: 110 231 160; --spot-intensity: 0.26; }
+[data-spotlight] { --spot-size: 380px; --spot-rgb: 145 221 181; --spot-intensity: 0.26; }
 [data-spotlight] .nova-spot { position: relative; isolation: isolate; }
 [data-spotlight] .nova-spot > * { position: relative; z-index: 1; }
 [data-spotlight] .nova-spot::before,
@@ -176,7 +176,136 @@ html.dark .sg-city:hover { border-color: rgba(190, 242, 100, 0.4) !important; bo
   -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 [data-spotlight].spot-on { --spot-on: 1; }
-[data-spotlight] .nova-spot:focus-within { outline: 2px solid rgb(240 171 252 / 0.7); outline-offset: 2px; }
+[data-spotlight] .nova-spot:focus-within { outline: 2px solid rgb(145 221 181 / 0.7); outline-offset: 2px; }
 @media (hover: none), (prefers-reduced-motion: reduce) {
   [data-spotlight] .nova-spot::before, [data-spotlight] .nova-spot::after { display: none; }
 }
+
+/* ---------- Glow pass: palette #061F18 / #145C43 / #29A87A / #91DDB5 / #E7F7D4 ---------- */
+
+/* Big soft bloom from the left edge and a horizon arc behind the greeting */
+html.dark body,
+html.dark #main {
+  background:
+    radial-gradient(700px 900px at -8% 55%, rgba(145, 221, 181, 0.30), rgba(41, 168, 122, 0.12) 40%, transparent 70%),
+    radial-gradient(1100px 600px at 90% -15%, rgba(20, 92, 67, 0.55), transparent 60%),
+    linear-gradient(160deg, #061f18 0%, #03110c 55%, #020a07 100%) !important;
+  background-attachment: fixed !important;
+}
+.nova-hello { position: relative; padding-bottom: 34px; }
+.nova-hello::after {
+  content: ""; position: absolute; left: -4%; right: -4%; bottom: 0; height: 120px; pointer-events: none; z-index: -1;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  border-top: 1.5px solid rgba(231, 247, 212, 0.55);
+  background: radial-gradient(60% 90% at 50% 0%, rgba(41, 168, 122, 0.45), rgba(20, 92, 67, 0.15) 45%, transparent 75%);
+  box-shadow: 0 -10px 40px -6px rgba(41, 168, 122, 0.55);
+}
+.nova-hello h1 .nova-name {
+  background: linear-gradient(90deg, #e7f7d4 0%, #91ddb5 45%, #29a87a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px rgba(41, 168, 122, 0.45));
+}
+.nova-clock .t { text-shadow: 0 0 24px rgba(145, 221, 181, 0.45); }
+
+/* Every card: dark centre, light that builds up at the edges (stacked inner shadows) */
+html.dark #content-main .rounded-lg,
+html.dark .nova-glow {
+  background: #04140f !important;
+  border: 1px solid rgba(145, 221, 181, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(231, 247, 212, 0.18),
+    inset 0 2px 26px 2px rgba(145, 221, 181, 0.18),
+    inset 0 10px 60px 8px rgba(41, 168, 122, 0.20),
+    inset 0 -30px 60px -20px rgba(41, 168, 122, 0.35),
+    0 20px 50px -30px rgba(0, 0, 0, 0.9) !important;
+}
+html.dark #content-main .rounded-lg:hover,
+html.dark .nova-glow:hover {
+  border-color: rgba(231, 247, 212, 0.55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(231, 247, 212, 0.35),
+    inset 0 2px 34px 6px rgba(145, 221, 181, 0.35),
+    inset 0 14px 80px 14px rgba(41, 168, 122, 0.30),
+    inset 0 -40px 70px -20px rgba(145, 221, 181, 0.45),
+    0 0 40px -6px rgba(41, 168, 122, 0.55),
+    0 0 90px -20px rgba(145, 221, 181, 0.40) !important;
+}
+
+/* The "your day" row: the strongest glow on the page */
+.nova-myday { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 32px; }
+.nova-myday .nova-tasks { grid-column: span 2; }
+.nova-myday .nova-activity { grid-column: span 2; }
+@media (max-width: 900px) { .nova-myday { grid-template-columns: 1fr; } .nova-myday .nova-tasks, .nova-myday .nova-activity { grid-column: auto; } }
+.nova-glow { border-radius: 24px !important; padding: 22px 24px; color: #eef7f1; transition: box-shadow .3s ease, border-color .3s ease; }
+.nova-myday .nova-glow {
+  box-shadow:
+    inset 0 1px 0 rgba(231, 247, 212, 0.30),
+    inset 0 2px 30px 4px rgba(231, 247, 212, 0.20),
+    inset 0 12px 70px 18px rgba(145, 221, 181, 0.22),
+    inset 0 0 110px 40px rgba(41, 168, 122, 0.20),
+    inset 0 -50px 70px -24px rgba(145, 221, 181, 0.55),
+    0 30px 70px -40px rgba(41, 168, 122, 0.7) !important;
+}
+.nova-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.nova-card-head h2 { font-family: var(--nova-display); font-weight: 500; font-size: 1.05rem; margin: 0; color: #eef7f1; }
+.nova-card-tools { display: flex; align-items: center; gap: 12px; }
+.nova-muted { color: #9fbfb1; font-size: .82rem; }
+.nova-link { color: #91ddb5 !important; font-size: .85rem; text-decoration: none; }
+.nova-link:hover { color: #e7f7d4 !important; text-shadow: 0 0 12px rgba(145, 221, 181, .7); }
+.nova-add {
+  width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; font-size: 1.2rem; line-height: 1;
+  color: #03110c !important; text-decoration: none; background: linear-gradient(135deg, #e7f7d4, #29a87a);
+  box-shadow: 0 0 18px -2px rgba(41, 168, 122, 0.8);
+}
+
+/* Tasks */
+.nova-task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nova-task { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; margin: 0 -10px; border-radius: 14px; }
+.nova-task:hover { background: rgba(145, 221, 181, 0.07); }
+.nova-task form { margin: 0; }
+.nova-check {
+  width: 22px; height: 22px; border-radius: 50%; cursor: pointer; background: transparent;
+  border: 1.5px solid rgba(145, 221, 181, 0.6); box-shadow: 0 0 10px -2px rgba(41, 168, 122, 0.6);
+  transition: background .2s, box-shadow .2s;
+}
+.nova-check:hover { background: radial-gradient(circle, #e7f7d4 0 30%, #29a87a 31% 100%); box-shadow: 0 0 16px 0 rgba(41, 168, 122, 0.9); }
+.nova-check:focus-visible { outline: 2px solid #e7f7d4; outline-offset: 2px; }
+.nova-task-main { min-width: 0; display: flex; flex-direction: column; }
+.nova-task-name { color: #eef7f1 !important; text-decoration: none; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nova-task-lead { color: #9fbfb1 !important; text-decoration: none; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nova-task-when { color: #91ddb5; font-size: .78rem; white-space: nowrap; }
+.nova-task.is-overdue .nova-task-when { color: #fbbf24; text-shadow: 0 0 10px rgba(251, 191, 36, .5); }
+.nova-empty { color: #9fbfb1; margin: 6px 0 0; }
+
+/* Progress ring */
+.nova-ring-wrap { position: relative; width: 150px; height: 150px; margin: 4px auto 14px; }
+.nova-ring { width: 100%; height: 100%; overflow: visible; }
+.nova-ring-track { fill: none; stroke: rgba(145, 221, 181, 0.12); stroke-width: 10; }
+.nova-ring-fill { fill: none; stroke: url(#novaRingGrad); stroke-width: 10; stroke-linecap: round; filter: drop-shadow(0 0 8px rgba(41, 168, 122, 0.9)) drop-shadow(0 0 18px rgba(145, 221, 181, 0.5)); }
+.nova-ring-num { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; align-items: baseline; font-family: var(--nova-display); color: #fff; }
+.nova-ring-num span { font-size: 2.4rem; font-weight: 300; text-shadow: 0 0 20px rgba(145, 221, 181, .6); }
+.nova-ring-num small { font-size: 1rem; color: #91ddb5; margin-left: 2px; }
+.nova-mini-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; }
+.nova-mini-stats b { display: block; font-family: var(--nova-display); font-weight: 400; font-size: 1.4rem; color: #fff; }
+.nova-mini-stats span { color: #9fbfb1; font-size: .78rem; }
+
+/* Weekly bars */
+.nova-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; height: 170px; align-items: end; }
+.nova-bar-col { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 6px; height: 100%; }
+.nova-bar-count { color: #9fbfb1; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.nova-bar-track { width: 14px; height: 100%; border-radius: 999px; background: rgba(145, 221, 181, 0.07); display: flex; align-items: flex-end; overflow: visible; }
+.nova-bar {
+  width: 100%; min-height: 4px; border-radius: 999px;
+  background: linear-gradient(180deg, #e7f7d4, #29a87a 60%, #145c43);
+  box-shadow: 0 0 12px rgba(41, 168, 122, 0.9), 0 0 28px rgba(145, 221, 181, 0.45);
+}
+.nova-bar-label { color: #9fbfb1; font-size: .78rem; }
+.nova-bar-col.is-today .nova-bar-label, .nova-bar-col.is-today .nova-bar-count { color: #e7f7d4; font-weight: 600; }
+
+/* Queue */
+.nova-queue-row { display: flex; align-items: baseline; gap: 12px; padding: 12px 10px; margin: 0 -10px; border-radius: 14px; color: #eef7f1 !important; text-decoration: none; }
+.nova-queue-row:hover { background: rgba(145, 221, 181, 0.08); }
+.nova-queue-row b { font-family: var(--nova-display); font-weight: 300; font-size: 2rem; color: #fff; text-shadow: 0 0 16px rgba(145, 221, 181, .55); min-width: 1.6em; }
+.nova-queue-row span { color: #9fbfb1; font-size: .88rem; }
+
+@media (prefers-reduced-motion: reduce) { .nova-glow { transition: none; } }

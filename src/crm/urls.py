@@ -6,6 +6,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from crm.api import api
+from crm.dashboard import task_done_view
 from crm.mcp import mcp_view
 from leads.gmail import gmail_callback_view, gmail_connect_view, gmail_disconnect_view
 
@@ -17,6 +18,7 @@ urlpatterns = [
     path("", RedirectView.as_view(url=f"/{settings.ADMIN_URL}", permanent=False)),
     path(settings.ADMIN_URL, admin.site.urls),
     path("api/", api.urls),
+    path("dashboard/tasks/<int:pk>/done/", task_done_view, name="dashboard_task_done"),
     path("mcp", mcp_view, name="mcp"),
     path("mcp/", mcp_view),
     path("google_sso/", include("django_google_sso.urls", namespace="django_google_sso")),

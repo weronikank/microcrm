@@ -1,7 +1,7 @@
 {% comment %}Lead globe: routes from the office to top-priority lead cities. Data comes from crm/globe.py.{% endcomment %}
 <section class="sg-root mt-8" data-globe aria-labelledby="sg-title">
     <style>
-        .sg-root { --sg-bg: linear-gradient(180deg, rgba(20,38,27,.72), rgba(9,20,13,.86)); --sg-panel: rgba(255,255,255,.04); --sg-text: #eef6f0; --sg-muted: #9db5a5; --sg-accent: #bef264; --sg-office: #ffffff; }
+        .sg-root { --sg-bg: linear-gradient(180deg, rgba(12,45,34,.72), rgba(4,20,15,.86)); --sg-panel: rgba(255,255,255,.04); --sg-text: #eef7f1; --sg-muted: #9fbfb1; --sg-accent: #e7f7d4; --sg-office: #ffffff; }
         .sg-card { background: var(--sg-bg); color: var(--sg-text); border-radius: 20px; padding: 22px; border: 1px solid rgba(255,255,255,.07); backdrop-filter: blur(14px); }
         .sg-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
         .sg-head h2 { font-family: "Poppins", Inter, sans-serif; font-size: 1.1rem; font-weight: 500; margin: 0; }
@@ -20,7 +20,7 @@
         .sg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 560px; overflow: auto; }
         .sg-city { background: var(--sg-panel); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 10px 12px; }
         .sg-city { transition: border-color .2s, background .2s, box-shadow .2s; }
-        .sg-city.sg-active { border-color: rgba(190,242,100,.7); background: rgba(74,222,128,.14); box-shadow: 0 0 0 1px rgba(190,242,100,.35), 0 10px 30px -12px rgba(74,222,128,.6); }
+        .sg-city.sg-active { border-color: rgba(145,221,181,.7); background: rgba(41,168,122,.14); box-shadow: 0 0 0 1px rgba(145,221,181,.35), 0 10px 30px -12px rgba(41,168,122,.6); }
         .sg-list { position: relative; scroll-behavior: auto; }
         .sg-city-head { display: flex; align-items: center; gap: 8px; }
         .sg-city-name { font-weight: 600; flex: 1; }
@@ -29,7 +29,7 @@
         .sg-leads { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: .85rem; }
         .sg-leads a { color: var(--sg-text); text-decoration: underline; text-decoration-color: rgba(148,163,184,.5); text-underline-offset: 2px; }
         .sg-leads a:hover { color: var(--sg-accent); }
-        .sg-prio { display: inline-block; min-width: 1.6em; text-align: center; margin-right: 6px; border-radius: 999px; background: rgba(190,242,100,.15); color: var(--sg-accent); font-size: .72rem; font-weight: 700; }
+        .sg-prio { display: inline-block; min-width: 1.6em; text-align: center; margin-right: 6px; border-radius: 999px; background: rgba(145,221,181,.15); color: var(--sg-accent); font-size: .72rem; font-weight: 700; }
         .sg-legend { display: flex; gap: 14px; color: var(--sg-muted); font-size: .75rem; }
         .sg-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
         @media (prefers-reduced-motion: reduce) { .sg-root * { transition: none !important; animation: none !important; } }
@@ -47,7 +47,7 @@
                     <button type="button" class="sg-btn" data-globe-zoom-out aria-label="Zoom out">−</button>
                     <button type="button" class="sg-btn" data-globe-zoom-in aria-label="Zoom in">+</button>
                     <button type="button" class="sg-btn" data-globe-reset>Reset view</button>
-                    <span class="sg-legend"><span><i style="background:var(--sg-office);box-shadow:0 0 6px #4ade80"></i>Office</span><span><i style="background:var(--sg-accent)"></i>Lead city</span></span>
+                    <span class="sg-legend"><span><i style="background:var(--sg-office);box-shadow:0 0 6px #29a87a"></i>Office</span><span><i style="background:var(--sg-accent)"></i>Lead city</span></span>
                 </div>
                 <p class="sg-status" data-globe-status role="status" aria-live="polite"></p>
             </div>

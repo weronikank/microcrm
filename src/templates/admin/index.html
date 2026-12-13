@@ -31,6 +31,8 @@
         </nav>
     {% endif %}
 
+    {% include "admin/partials/my_day.html" with me=dashboard.me %}
+
     {% if dashboard %}
         {# Quick Stats Grid #}
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -334,7 +336,7 @@
             })();
 
             if (window.Chart) {
-                Chart.defaults.color = '#9db5a5';
+                Chart.defaults.color = '#9fbfb1';
                 Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
                 Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
             }
@@ -374,15 +376,15 @@
                         datasets: [{
                             data: {{ dashboard.charts.status_data|safe }},
                             backgroundColor: [
-                                '#5f7a68',  // New - moss
-                                '#bbf7d0',  // Researched - pale green
-                                '#4ade80',  // Contacted - green
-                                '#16a34a',  // Replied - deep green
-                                '#a3e635',  // Meeting - lime
+                                '#567368',  // New - moss
+                                '#e7f7d4',  // Researched - cream
+                                '#91ddb5',  // Contacted - mint
+                                '#29a87a',  // Replied - emerald
+                                '#4fc496',  // Meeting - jade
                                 '#2dd4bf',  // Pilot - teal
                                 '#38bdf8',  // Negotiating - sky
                                 '#fde047',  // Licensed - gold
-                                '#2a3a30',  // Lost - dim
+                                '#1f3d32',  // Lost - dim
                             ],
                             borderWidth: 0,
                             borderRadius: 6,
@@ -429,21 +431,21 @@
                             label: 'New Leads',
                             data: {{ dashboard.charts.growth_data|safe }},
                             borderColor: function (ctx) {
-                                var a = ctx.chart.chartArea; if (!a) return '#4ade80';
+                                var a = ctx.chart.chartArea; if (!a) return '#29a87a';
                                 var g = ctx.chart.ctx.createLinearGradient(a.left, 0, a.right, 0);
-                                g.addColorStop(0, '#2dd4bf'); g.addColorStop(0.5, '#4ade80'); g.addColorStop(1, '#bef264');
+                                g.addColorStop(0, '#145c43'); g.addColorStop(0.5, '#29a87a'); g.addColorStop(1, '#91ddb5');
                                 return g;
                             },
                             backgroundColor: function (ctx) {
-                                var a = ctx.chart.chartArea; if (!a) return 'rgba(22,163,74,0.2)';
+                                var a = ctx.chart.chartArea; if (!a) return 'rgba(41,168,122,0.2)';
                                 var g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
-                                g.addColorStop(0, 'rgba(74,222,128,0.45)'); g.addColorStop(1, 'rgba(74,222,128,0)');
+                                g.addColorStop(0, 'rgba(41,168,122,0.45)'); g.addColorStop(1, 'rgba(41,168,122,0)');
                                 return g;
                             },
                             borderWidth: 2.5,
                             pointRadius: 0,
                             pointHoverRadius: 5,
-                            pointHoverBackgroundColor: '#bef264',
+                            pointHoverBackgroundColor: '#e7f7d4',
                             tension: 0.4,
                             fill: true
                         }]
