@@ -55,6 +55,13 @@
         margin: 0.25rem 0;
     }
 
+    .recipient-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .recipient-chip {
+        border: 1px solid rgba(74, 222, 128, 0.35); background: rgba(74, 222, 128, 0.06);
+        color: inherit; border-radius: 999px; padding: 3px 10px; font-size: 0.85em; cursor: pointer;
+    }
+    .recipient-chip.selected { background: rgba(74, 222, 128, 0.28); border-color: #4ade80; }
+    .recipient-chip-label { opacity: 0.65; font-size: 0.9em; }
     .send-email-form .checkbox-row {
         display: flex;
         align-items: center;
@@ -300,9 +307,22 @@
 
         <div class="form-row">
             <label for="id_to">To</label>
+            {% if email_options %}
+            <div class="recipient-chips" id="recipient-chips">
+                {% for option in email_options %}
+                <button type="button" class="recipient-chip" data-email="{{ option.email }}" title="Click to add or remove">
+                    {{ option.email }}{% if option.label %} <span class="recipient-chip-label">{{ option.label }}</span>{% endif %}{% if option.primary %} <span class="recipient-chip-label">primary</span>{% endif %}
+                </button>
+                {% endfor %}
+            </div>
+            {% endif %}
             {{ form.to }}
-            {% if form.to.help_text %}<p class="help">{{ form.to.help_text }}</p>{% endif %}
+            <p class="help">{% if email_options %}Click an address to add or remove it, or type a new one.{% else %}No address saved for this lead yet. Type one and it will be saved for next time.{% endif %}</p>
             {{ form.to.errors }}
+            <div class="checkbox-row" style="margin-top: 6px;">
+                {{ form.save_recipients }}
+                <label for="id_save_recipients" style="display: inline;">{{ form.save_recipients.label }}</label>
+            </div>
         </div>
 
         <div class="form-row">
@@ -429,6 +449,30 @@
             filterTemplatesByLanguage(languageFilter.value);
         }
 
+        // Recipient chips: click to add or remove an address in the To field
+        const toInput = document.getElementById('id_to');
+        const chips = Array.from(document.querySelectorAll('.recipient-chip'));
+        function currentRecipients() {
+            return (toInput.value || '').split(',').map(function (e) { return e.trim(); }).filter(Boolean);
+        }
+        function refreshChips() {
+            const lower = currentRecipients().map(function (e) { return e.toLowerCase(); });
+            chips.forEach(function (chip) {
+                chip.classList.toggle('selected', lower.includes(chip.dataset.email.toLowerCase()));
+            });
+        }
+        chips.forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                const email = chip.dataset.email;
+                let list = currentRecipients();
+                const idx = list.map(function (e) { return e.toLowerCase(); }).indexOf(email.toLowerCase());
+                if (idx >= 0) { list.splice(idx, 1); } else { list.push(email); }
+                toInput.value = list.join(', ');
+                refreshChips();
+            });
+        });
+        if (toInput) { toInput.addEventListener('input', refreshChips); refreshChips(); }
+
         if (templateSelect) {
             checkTemplateWarning(templateSelect.value);
 
@@ -451,6 +495,11 @@
                         console.error('Error fetching template:', error);
                     });
             });
+
+            // A template picked for this lead (by segment) loads straight away when the editor is empty
+            if (templateSelect.value && !quill.getText().trim()) {
+                templateSelect.dispatchEvent(new Event('change'));
+            }
         }
     });
 </script>

@@ -7,7 +7,8 @@ from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.models import User
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import validate_email
 from django.db.models import Count, DateField, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -164,6 +165,56 @@ class HasTelegramFilter(HasContactFieldFilter):
     title = "has telegram"
     parameter_name = "has_telegram"
     field_name = "telegram"
+
+
+def _lead_email_options(lead: models.Lead) -> list[dict[str, t.Any]]:
+    """Every email address saved on a lead, primary contact first, without duplicates."""
+    options: list[dict[str, t.Any]] = []
+    seen: set[str] = set()
+    for contact in lead.contacts.exclude(email="").order_by("-is_primary", "name"):
+        key = contact.email.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        label = contact.name if contact.name and contact.name.lower() != key else ""
+        if contact.role:
+            label = f"{label}, {contact.role}" if label else contact.role
+        options.append({"email": contact.email, "label": label, "primary": contact.is_primary})
+    if lead.email and lead.email.lower() not in seen:
+        options.append({"email": lead.email, "label": "", "primary": False})
+    return options
+
+
+def _suggest_template(lead: models.Lead) -> models.EmailTemplate | None:
+    """Pick the segment's first email, or its follow-up once something has been sent.
+
+    Templates are matched by name, e.g. "Data seller 1 - ..." and "Data seller 2 - ...".
+    """
+    if not lead.segment:
+        return None
+    already_sent = models.EmailSent.objects.filter(lead=lead).exclude(status=models.EmailSent.Status.FAILED).exists()
+    step = "2" if already_sent else "1"
+    prefix = f"{lead.get_segment_display()} {step}"
+    return models.EmailTemplate.objects.filter(name__istartswith=prefix).order_by("name").first()
+
+
+def _save_new_recipients(lead: models.Lead, emails: list[str]) -> int:
+    """Save addresses not yet on the lead as contacts; the first one becomes primary if none is."""
+    known = {option["email"].lower() for option in _lead_email_options(lead)}
+    has_primary = lead.contacts.filter(is_primary=True).exists()
+    created = 0
+    for email in emails:
+        try:
+            validate_email(email)
+        except ValidationError:
+            continue
+        if email.lower() in known:
+            continue
+        models.Contact.objects.create(lead=lead, name=email.split("@")[0], email=email, is_primary=not has_primary)
+        has_primary = True
+        known.add(email.lower())
+        created += 1
+    return created
 
 
 def _render_contact_block(contact: "models.Contact", send_url: str) -> str:
@@ -463,6 +514,12 @@ class SendEmailForm(forms.Form):
         initial=True,
         help_text="Send email asynchronously via Celery",
     )
+    save_recipients = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Save new addresses to this lead",
+        help_text="Next time they are ready to pick",
+    )
 
     def clean_to(self) -> list[str]:
         """Parse comma-separated email addresses."""
@@ -571,6 +628,7 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         "set_temp_hot",
     ]
     actions_detail = ["send_email_detail"]
+    actions_row = ["send_email_row"]
     actions_submit_line = [
         "log_contact",
         "mark_contacted",
@@ -685,9 +743,11 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
                 if result:
                     return result
         else:
-            primary_contact = lead.contacts.filter(is_primary=True).first()
-            default_to = (primary_contact.email if primary_contact and primary_contact.email else lead.email) or ""
-            initial: dict[str, t.Any] = {"to": default_to} if default_to else {}
+            options = _lead_email_options(lead)
+            initial: dict[str, t.Any] = {"to": options[0]["email"]} if options else {}
+            suggested = _suggest_template(lead)
+            if suggested:
+                initial["template"] = suggested
 
             # Check for back_url in session first (preserved across save-draft redirects)
             session_back_url = request.session.pop("send_email_back_url", None)
@@ -759,6 +819,9 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
                 )
                 messages.success(request, f"Email sent successfully to {lead.name}.")
 
+            if data.get("save_recipients"):
+                _save_new_recipients(lead, data["to"])
+
             # Delete the draft if one was being edited
             if draft_id:
                 models.EmailDraft.objects.filter(id=draft_id).delete()
@@ -783,6 +846,8 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
         back_url = data.get("back_url") or reverse("admin:leads_lead_change", args=[lead.id])
 
         try:
+            if data.get("save_recipients"):
+                _save_new_recipients(lead, data["to"])
             draft = lead_service.save_email_as_draft(
                 lead=lead,
                 subject=data["subject"],
@@ -858,6 +923,7 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             "from_email": from_email,
             "gmail_connected": gmail_connected,
             "sender_via": sender_via,
+            "email_options": _lead_email_options(lead),
             "used_template_ids": used_template_ids,
             "templates_by_language": templates_by_language,
             "next_action": next_action_data,
@@ -1047,6 +1113,11 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
     @action(description="Send Email", url_path="send-email-detail", icon="mail", variant="primary")  # type: ignore[untyped-decorator]
     def send_email_detail(self, request: HttpRequest, object_id: int | str) -> HttpResponse:
         """Open the send-email form for this lead (header button on the lead page)."""
+        return redirect(reverse("admin:leads_lead_send_email", args=[int(object_id)]))
+
+    @action(description="Send email", url_path="send-email-row", icon="mail", attrs={"target": "_self"})  # type: ignore[untyped-decorator]
+    def send_email_row(self, request: HttpRequest, object_id: int | str) -> HttpResponse:
+        """Open the send-email form straight from the leads list."""
         return redirect(reverse("admin:leads_lead_send_email", args=[int(object_id)]))
 
     @action(description="Log Contact", url_path="log-contact", icon="event", variant="info")  # type: ignore[untyped-decorator]

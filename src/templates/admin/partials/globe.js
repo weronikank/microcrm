@@ -12,16 +12,16 @@
 
   var LAND_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json";
   var COLORS = {
-    oceanInner: "#1d1836",
-    oceanOuter: "#0b0a16",
-    rim: "rgba(167, 139, 250, 0.35)",
-    dot: "rgba(196, 181, 253, 0.5)",
-    arc: "#c4b5fd",
-    arcGlow: "rgba(139, 92, 246, 0.45)",
-    pin: "#f0abfc",
+    oceanInner: "#12261a",
+    oceanOuter: "#06100a",
+    rim: "rgba(74, 222, 128, 0.35)",
+    dot: "rgba(134, 239, 172, 0.5)",
+    arc: "#86efac",
+    arcGlow: "rgba(22, 163, 74, 0.45)",
+    pin: "#bef264",
     office: "#ffffff",
-    officeGlow: "rgba(196, 181, 253, 0.6)",
-    label: "rgba(237, 233, 254, 0.92)",
+    officeGlow: "rgba(134, 239, 172, 0.6)",
+    label: "rgba(220, 252, 231, 0.92)",
   };
 
 
@@ -232,8 +232,8 @@
 
       // Atmosphere and ocean
       var halo = ctx.createRadialGradient(cx, cy, radius * 0.9, cx, cy, radius * 1.18);
-      halo.addColorStop(0, "rgba(139, 92, 246, 0.22)");
-      halo.addColorStop(1, "rgba(139, 92, 246, 0)");
+      halo.addColorStop(0, "rgba(22, 163, 74, 0.22)");
+      halo.addColorStop(1, "rgba(22, 163, 74, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath(); ctx.arc(cx, cy, radius * 1.18, 0, 2 * Math.PI); ctx.fill();
       var ocean = ctx.createRadialGradient(cx - radius * 0.35, cy - radius * 0.4, radius * 0.1, cx, cy, radius);
@@ -288,7 +288,7 @@
       var op = project3d([office.lon, office.lat], 0);
       if (op) {
         ctx.save();
-        ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 24;
+        ctx.shadowColor = "#4ade80"; ctx.shadowBlur = 24;
         ctx.fillStyle = COLORS.officeGlow;
         ctx.beginPath(); ctx.arc(op[0], op[1], 11, 0, 2 * Math.PI); ctx.fill();
         ctx.fillStyle = COLORS.office;
