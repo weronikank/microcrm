@@ -498,6 +498,12 @@ def dashboard_callback(request: HttpRequest, context: dict[str, t.Any]) -> dict[
             "external": False,
         },
         {
+            "title": "Draft email",
+            "url": reverse("admin:leads_lead_compose"),
+            "icon": "✉️",
+            "external": False,
+        },
+        {
             "title": "Pipeline",
             "url": reverse("admin:leads_lead_pipeline"),
             "icon": "🐍",

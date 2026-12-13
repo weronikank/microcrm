@@ -709,10 +709,22 @@ def reprocess_research_job(job: ResearchJob) -> dict[str, t.Any]:
 PLACEHOLDER_PATTERN = re.compile(r"\{[^}]+\}")
 
 
+def _first_name(contact: Contact | None) -> str:
+    """A contact's first name, if their name looks like a person's name rather than an email or a label."""
+    if contact is None or not contact.name:
+        return ""
+    name = contact.name.strip()
+    local_part = contact.email.split("@")[0].lower() if contact.email else ""
+    if "@" in name or name.lower() == local_part or name.lower() in {"primary", "info", "office", "general"}:
+        return ""
+    return name.split()[0]
+
+
 def render_email_template(template: EmailTemplate, lead: Lead, contact: Contact | None = None) -> tuple[str, str]:
     """Render an email template with lead + contact data.
 
     Available placeholders:
+    - {first name} (the contact's first name; left in place when unknown)
     - {lead.name}, {lead.email}, {lead.phone}, {lead.company}
     - {lead.city}, {lead.lead_type}
     - {lead.instagram}, {lead.telegram}, {lead.website}
@@ -738,6 +750,7 @@ def render_email_template(template: EmailTemplate, lead: Lead, contact: Contact 
         return str(getattr(lead, attr, "") or "")
 
     context = {
+        "first name": _first_name(resolved_contact),
         "lead.name": lead.name or "",
         "lead.email": field("email"),
         "lead.phone": field("phone"),
@@ -753,6 +766,8 @@ def render_email_template(template: EmailTemplate, lead: Lead, contact: Contact 
     body = template.body
 
     for placeholder, value in context.items():
+        if not value and placeholder == "first name":
+            continue  # leave {first name} for the sender to fill in by hand
         subject = subject.replace("{" + placeholder + "}", value)
         body = body.replace("{" + placeholder + "}", value)
 

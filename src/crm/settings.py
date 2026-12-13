@@ -273,6 +273,11 @@ UNFOLD = {
                 "collapsible": True,
                 "items": [
                     {
+                        "title": "Draft new email",
+                        "icon": "edit_square",
+                        "link": reverse_lazy("admin:leads_lead_compose"),
+                    },
+                    {
                         "title": "Templates",
                         "icon": "draft",
                         "link": reverse_lazy("admin:leads_emailtemplate_changelist"),

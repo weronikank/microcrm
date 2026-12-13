@@ -710,6 +710,11 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
                 name="leads_lead_merge",
             ),
             path(
+                "compose/",
+                self.admin_site.admin_view(self.compose_view),
+                name="leads_lead_compose",
+            ),
+            path(
                 "pipeline/",
                 self.admin_site.admin_view(self.pipeline_view),
                 name="leads_lead_pipeline",
@@ -784,10 +789,65 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             lead.save(update_fields=["status", "updated_at"])
         return JsonResponse({"id": lead.id, "status": lead.status, "label": lead.get_status_display()})
 
-    def send_email_view(self, request: HttpRequest, lead_id: int) -> HttpResponse:
+    def _compose_picker(self, request: HttpRequest, selected_id: int | None) -> dict[str, t.Any]:
+        """Lead list for the Draft email page, with search and a segment filter."""
+        query = request.GET.get("q", "").strip()
+        segment = request.GET.get("segment", "")
+        leads = models.Lead.objects.annotate(
+            sent_count=Count("emails_sent", filter=~Q(emails_sent__status=models.EmailSent.Status.FAILED))
+        ).order_by(F("priority").desc(nulls_last=True), "name")
+        if segment in models.Lead.Segment.values:
+            leads = leads.filter(segment=segment)
+        if query:
+            leads = leads.filter(Q(name__icontains=query) | Q(company__icontains=query))
+        base = reverse("admin:leads_lead_compose")
+        keep = urlencode({k: v for k, v in (("segment", segment), ("q", query)) if v})
+        items = [
+            {
+                "id": lead.id,
+                "name": lead.name,
+                "segment": lead.get_segment_display() if lead.segment else "",
+                "priority": lead.priority,
+                "status": lead.get_status_display(),
+                "next_step": lead.sent_count + 1,
+                "do_not_contact": lead.do_not_contact,
+                "selected": lead.id == selected_id,
+                "url": f"{base}?{keep + '&' if keep else ''}lead={lead.id}",
+            }
+            for lead in leads
+        ]
+        segments = [{"value": "", "label": "All"}] + [
+            {"value": value, "label": label} for value, label in models.Lead.Segment.choices
+        ]
+        return {
+            "leads": items,
+            "segments": segments,
+            "segment": segment,
+            "q": query,
+            "back_url": f"{base}?{keep}" if keep else base,
+        }
+
+    def compose_view(self, request: HttpRequest) -> HttpResponse:
+        """Draft a new email: pick a lead on the left, write on the right."""
+        lead_param = request.GET.get("lead", "")
+        lead_id = int(lead_param) if lead_param.isdigit() else None
+        compose = self._compose_picker(request, lead_id)
+        if lead_id is not None:
+            return self.send_email_view(request, lead_id, compose=compose)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Draft new email",
+            "compose": compose,
+            "opts": self.model._meta,
+            "has_view_permission": True,
+        }
+        return render(request, "admin/leads/lead/compose.html", context)
+
+    def send_email_view(
+        self, request: HttpRequest, lead_id: int, compose: dict[str, t.Any] | None = None
+    ) -> HttpResponse:
         """Custom view for sending email to a lead."""
         lead = get_object_or_404(models.Lead, id=lead_id)
-        default_back_url = reverse("admin:leads_lead_change", args=[lead.id])
 
         if request.method == "POST":
             form = SendEmailForm(request.POST)
@@ -800,47 +860,49 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
                 if result:
                     return result
         else:
-            options = _lead_email_options(lead)
-            initial: dict[str, t.Any] = {"to": options[0]["email"]} if options else {}
-            suggested = _suggest_template(lead)
-            if suggested:
-                initial["template"] = suggested
+            form = SendEmailForm(initial=self._send_form_initial(request, lead, compose))
 
-            # Check for back_url in session first (preserved across save-draft redirects)
-            session_back_url = request.session.pop("send_email_back_url", None)
-            if session_back_url:
-                initial["back_url"] = session_back_url
+        return self._render_send_email_form(request, lead, form, compose)
+
+    def _send_form_initial(
+        self, request: HttpRequest, lead: models.Lead, compose: dict[str, t.Any] | None
+    ) -> dict[str, t.Any]:
+        """Pre-fill the send form: first saved address, the suggested template, back link and any draft."""
+        options = _lead_email_options(lead)
+        initial: dict[str, t.Any] = {"to": options[0]["email"]} if options else {}
+        suggested = _suggest_template(lead)
+        if suggested:
+            initial["template"] = suggested
+        initial["back_url"] = compose["back_url"] if compose is not None else self._send_back_url(request, lead)
+
+        draft_id = request.GET.get("draft_id")
+        if draft_id:
+            try:
+                draft = models.EmailDraft.objects.get(pk=draft_id, lead=lead)
+            except (models.EmailDraft.DoesNotExist, ValueError):
+                messages.warning(request, "Draft not found.")
             else:
-                # Capture referrer for back navigation (only on initial GET)
-                referrer = request.META.get("HTTP_REFERER", "")
-                # Only use referrer if it's not the current page (avoid self-reference)
-                current_path = request.build_absolute_uri()
-                if referrer and referrer != current_path and "/send-email/" not in referrer:
-                    initial["back_url"] = referrer
-                else:
-                    initial["back_url"] = default_back_url
+                initial.update(
+                    {
+                        "draft_id": draft.id,
+                        "template": draft.template,
+                        "to": ", ".join(draft.to) if draft.to else "",
+                        "bcc": ", ".join(draft.bcc) if draft.bcc else "",
+                        "subject": draft.subject,
+                        "body": draft.body,
+                    }
+                )
+        return initial
 
-            # Check if loading an existing draft
-            draft_id = request.GET.get("draft_id")
-            if draft_id:
-                try:
-                    draft = models.EmailDraft.objects.get(pk=draft_id, lead=lead)
-                    initial.update(
-                        {
-                            "draft_id": draft.id,
-                            "template": draft.template,
-                            "to": ", ".join(draft.to) if draft.to else "",
-                            "bcc": ", ".join(draft.bcc) if draft.bcc else "",
-                            "subject": draft.subject,
-                            "body": draft.body,
-                        }
-                    )
-                except models.EmailDraft.DoesNotExist:
-                    messages.warning(request, "Draft not found.")
-
-            form = SendEmailForm(initial=initial)
-
-        return self._render_send_email_form(request, lead, form)
+    def _send_back_url(self, request: HttpRequest, lead: models.Lead) -> str:
+        """Where Cancel and a successful send go: a saved back link, the referrer, or the lead page."""
+        session_back_url: str | None = request.session.pop("send_email_back_url", None)
+        if session_back_url:
+            return session_back_url
+        referrer = request.META.get("HTTP_REFERER", "")
+        if referrer and referrer != request.build_absolute_uri() and "/send-email/" not in referrer:
+            return referrer
+        return reverse("admin:leads_lead_change", args=[lead.id])
 
     def _process_send_email(self, request: HttpRequest, lead: models.Lead, form: SendEmailForm) -> HttpResponse | None:
         """Process the send email form submission.
@@ -922,6 +984,8 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             # Redirect back to the same send-email form with draft_id, so subsequent saves update
             # Also preserve back_url by storing it in session temporarily
             request.session["send_email_back_url"] = back_url
+            if request.path == reverse("admin:leads_lead_compose"):
+                return redirect(f"{request.get_full_path().split('&draft_id=')[0]}&draft_id={draft.id}")
             url = reverse("admin:leads_lead_send_email", args=[lead.id])
             return redirect(f"{url}?draft_id={draft.id}")
 
@@ -930,7 +994,13 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
 
         return None
 
-    def _render_send_email_form(self, request: HttpRequest, lead: models.Lead, form: SendEmailForm) -> HttpResponse:
+    def _render_send_email_form(
+        self,
+        request: HttpRequest,
+        lead: models.Lead,
+        form: SendEmailForm,
+        compose: dict[str, t.Any] | None = None,
+    ) -> HttpResponse:
         """Render the send email form."""
         # Get template IDs already used for this lead
         used_template_ids = list(
@@ -981,6 +1051,8 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             "gmail_connected": gmail_connected,
             "sender_via": sender_via,
             "email_options": _lead_email_options(lead),
+            "compose": compose,
+            "render_base": reverse("admin:leads_lead_change", args=[lead.id]).removesuffix("change/"),
             "used_template_ids": used_template_ids,
             "templates_by_language": templates_by_language,
             "next_action": next_action_data,

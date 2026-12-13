@@ -1,0 +1,48 @@
+{# Left-hand lead list on the Draft email page #}
+<aside class="cp" aria-label="Pick a lead">
+    <form method="get" action="{% url 'admin:leads_lead_compose' %}" class="cp-search">
+        {% if compose.segment %}<input type="hidden" name="segment" value="{{ compose.segment }}">{% endif %}
+        <input type="search" name="q" value="{{ compose.q }}" placeholder="Search leads" aria-label="Search leads">
+    </form>
+    <nav class="cp-segments" aria-label="Filter by segment">
+        {% for s in compose.segments %}
+        <a href="?{% if s.value %}segment={{ s.value }}{% endif %}{% if compose.q %}{% if s.value %}&{% endif %}q={{ compose.q|urlencode }}{% endif %}"
+           class="cp-seg{% if s.value == compose.segment %} on{% endif %}">{{ s.label }}</a>
+        {% endfor %}
+    </nav>
+    <ul class="cp-list">
+        {% for item in compose.leads %}
+        <li>
+            <a href="{{ item.url }}" class="cp-lead{% if item.selected %} on{% endif %}{% if item.do_not_contact %} dnc{% endif %}"{% if item.selected %} aria-current="true"{% endif %}>
+                <span class="cp-name">{{ item.name }}</span>
+                <span class="cp-meta">
+                    {% if item.priority %}<span class="cp-p">P{{ item.priority }}</span>{% endif %}
+                    {% if item.do_not_contact %}Do not contact{% else %}{{ item.segment|default:"No segment" }} · {{ item.status }} · email {{ item.next_step }} next{% endif %}
+                </span>
+            </a>
+        </li>
+        {% empty %}
+        <li class="cp-none">No leads match.</li>
+        {% endfor %}
+    </ul>
+</aside>
+<style>
+    .compose-wrap { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
+    @media (max-width: 900px) { .compose-wrap { grid-template-columns: 1fr; } }
+    .cp { position: sticky; top: 16px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; gap: 10px;
+          padding: 16px; border-radius: 22px; background: #04140f; border: 1px solid rgba(145, 221, 181, .22);
+          box-shadow: inset 0 1px 0 rgba(231, 247, 212, .2), inset 0 2px 26px 2px rgba(145, 221, 181, .14), inset 0 -40px 60px -24px rgba(41, 168, 122, .35); }
+    .cp-search input { width: 100%; padding: 9px 14px; border-radius: 999px !important; background: rgba(145, 221, 181, .06); border: 1px solid rgba(145, 221, 181, .25); color: #eef7f1; }
+    .cp-segments { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cp-seg { padding: 4px 11px; border-radius: 999px; font-size: .78rem; text-decoration: none; color: #eef7f1 !important; border: 1px solid rgba(145, 221, 181, .22); }
+    .cp-seg.on { background: linear-gradient(90deg, #145c43, #29a87a); border-color: transparent; box-shadow: 0 0 14px -4px rgba(41, 168, 122, .9); }
+    .cp-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 4px; }
+    .cp-lead { display: block; padding: 9px 12px; border-radius: 14px; text-decoration: none; color: #eef7f1 !important; border: 1px solid transparent; }
+    .cp-lead:hover { background: rgba(145, 221, 181, .07); }
+    .cp-lead.on { background: rgba(41, 168, 122, .18); border-color: rgba(145, 221, 181, .5); box-shadow: 0 0 18px -6px rgba(41, 168, 122, .9); }
+    .cp-lead.dnc { opacity: .45; }
+    .cp-name { display: block; font-size: .9rem; }
+    .cp-meta { display: block; font-size: .74rem; color: #9fbfb1; margin-top: 2px; }
+    .cp-p { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 999px; background: #145c43; color: #e7f7d4; }
+    .cp-none { color: #9fbfb1; font-size: .85rem; padding: 8px; }
+</style>

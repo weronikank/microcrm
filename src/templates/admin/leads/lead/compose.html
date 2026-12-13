@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Draft new email | {{ site_title|default:_('Django site admin') }}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <h1 style="font-family: var(--nova-display, inherit); font-weight: 500; font-size: 1.6rem; margin: 0 0 18px; color: #eef7f1;">Draft new email</h1>
+    <div class="compose-wrap">
+        {% include "admin/leads/lead/_compose_picker.html" %}
+        <div class="nova-glow" style="padding: 40px; text-align: center;">
+            <h2 style="margin: 0 0 8px;">Pick a lead</h2>
+            <p style="color: #9fbfb1; margin: 0;">Choose a lead on the left. Their address, the next email in their sequence and everything their profile knows are filled in for you.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

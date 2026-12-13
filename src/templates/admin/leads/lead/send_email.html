@@ -55,6 +55,8 @@
         margin: 0.25rem 0;
     }
 
+    .gaps { margin-top: 8px; padding: 8px 12px; border-radius: 10px; font-size: .85rem; background: rgba(253, 230, 138, .12); border: 1px solid rgba(253, 230, 138, .4); color: #fde68a; }
+    .send-email-form .ql-editor span[style*="background-color"] { color: #111; border-radius: 3px; }
     .recipient-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
     .recipient-chip {
         border: 1px solid rgba(41, 168, 122, 0.35); background: rgba(41, 168, 122, 0.06);
@@ -210,6 +212,11 @@
 {% endblock %}
 
 {% block content %}
+{% if compose %}
+<h1 style="font-family: var(--nova-display, inherit); font-weight: 500; font-size: 1.6rem; margin: 0 0 18px; color: #eef7f1;">Draft new email</h1>
+<div class="compose-wrap">
+{% include "admin/leads/lead/_compose_picker.html" %}
+{% endif %}
 <div class="send-email-form">
     <div class="lead-info">
         <h3>Sending email to: {{ lead.name }}</h3>
@@ -342,6 +349,7 @@
             <label for="id_body">Body</label>
             <div id="quill-editor"></div>
             <p class="help" style="font-size: 0.8em; opacity: 0.7;">Your signature is added automatically when sending.</p>
+            <div id="gaps" class="gaps" hidden></div>
             {{ form.body }}
             {{ form.body.errors }}
         </div>
@@ -356,7 +364,7 @@
 
         {% if not gmail_connected %}
         <div style="background: #fef3c7; border: 1px solid #f59e0b; border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; color: #92400e;">
-            Gmail not connected. <a href="{% url 'gmail_connect' %}" style="color: #92400e; font-weight: 600;">Connect your Gmail account</a> to send emails.
+            You have no sending account yet. Add a Sending Address under Email › Sending Addresses (or <a href="{% url 'gmail_connect' %}" style="color: #92400e; font-weight: 600;">connect Gmail</a>) to send emails.
         </div>
         {% endif %}
 
@@ -367,6 +375,7 @@
         </div>
     </form>
 </div>
+{% if compose %}</div>{% endif %}
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -376,7 +385,7 @@
         const bodyTextarea = document.getElementById('id_body');
         const templateWarning = document.getElementById('template-warning');
         const leadId = {{ lead.id }};
-        const baseUrl = window.location.pathname.replace(/send-email\/$/, '');
+        const baseUrl = '{{ render_base }}';
         const usedTemplateIds = {{ used_template_ids|safe }};
         const templatesByLanguage = {{ templates_by_language|safe }};
 
@@ -412,6 +421,7 @@
 
         // Sync Quill content to hidden textarea on form submit
         document.getElementById('send-email-form').addEventListener('submit', function () {
+            quill.formatText(0, quill.getLength(), { background: false, color: false });
             bodyTextarea.value = quill.root.innerHTML;
         });
 
@@ -495,6 +505,27 @@
                         console.error('Error fetching template:', error);
                     });
             });
+
+            // Highlight gaps the profile couldn't fill, and list them under the editor
+            const gapsBox = document.getElementById('gaps');
+            function markGaps() {
+                const text = quill.getText();
+                const re = /\{[^}]+\}/g;
+                const found = [];
+                quill.formatText(0, quill.getLength(), { background: false }, 'silent');
+                let m;
+                while ((m = re.exec(text)) !== null) {
+                    found.push(m[0]);
+                    quill.formatText(m.index, m[0].length, { background: '#fde68a' }, 'silent');
+                }
+                const subjectGaps = (subjectInput.value.match(re) || []);
+                const all = Array.from(new Set(subjectGaps.concat(found)));
+                gapsBox.hidden = all.length === 0;
+                gapsBox.textContent = all.length ? 'Fill in before sending: ' + all.join(', ') : '';
+            }
+            quill.on('text-change', function (delta, old, source) { if (source === 'user' || source === 'api') { clearTimeout(markGaps.t); markGaps.t = setTimeout(markGaps, 250); } });
+            subjectInput.addEventListener('input', markGaps);
+            setTimeout(markGaps, 300);
 
             // A template picked for this lead (by segment) loads straight away when the editor is empty
             if (templateSelect.value && !quill.getText().trim()) {
