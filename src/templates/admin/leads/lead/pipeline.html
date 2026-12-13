@@ -1,0 +1,128 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Pipeline | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .pl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .pl-head h1 { font-family: var(--nova-display, inherit); font-weight: 500; font-size: 1.6rem; margin: 0; color: #eef7f1; }
+    .pl-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pl-filter { padding: 6px 14px; border-radius: 999px; font-size: .85rem; text-decoration: none; color: #eef7f1 !important;
+        border: 1px solid rgba(145, 221, 181, .25); background: rgba(145, 221, 181, .05); }
+    .pl-filter.on { background: linear-gradient(90deg, #145c43, #29a87a); border-color: transparent; box-shadow: 0 0 18px -4px rgba(41, 168, 122, .9); }
+    .pl-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 16px; overflow-x: auto; padding-bottom: 12px; min-height: 70vh; }
+    .pl-col { border-radius: 22px; padding: 14px; display: flex; flex-direction: column; min-height: 200px;
+        background: #04140f; border: 1px solid rgba(145, 221, 181, .2);
+        box-shadow: inset 0 1px 0 rgba(231, 247, 212, .2), inset 0 2px 26px 2px rgba(145, 221, 181, .14), inset 0 -40px 60px -24px rgba(41, 168, 122, .4); }
+    .pl-col.is-over { border-color: rgba(231, 247, 212, .7); box-shadow: inset 0 2px 40px 8px rgba(145, 221, 181, .3), 0 0 40px -6px rgba(41, 168, 122, .8); }
+    .pl-col-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 4px 12px; }
+    .pl-col-head h2 { font-size: .95rem; font-weight: 600; margin: 0; color: #e7f7d4; }
+    .pl-count { min-width: 26px; text-align: center; font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: rgba(145, 221, 181, .14); color: #91ddb5; }
+    .pl-cards { display: grid; gap: 10px; align-content: start; flex: 1; }
+    .pl-card { display: block; padding: 12px 14px; border-radius: 16px; text-decoration: none; color: #eef7f1 !important; cursor: grab;
+        background: linear-gradient(180deg, rgba(20, 92, 67, .35), rgba(6, 31, 24, .6)); border: 1px solid rgba(145, 221, 181, .18);
+        transition: box-shadow .2s, border-color .2s, transform .2s; }
+    .pl-card:hover { border-color: rgba(231, 247, 212, .55); box-shadow: 0 0 22px -4px rgba(41, 168, 122, .8); transform: translateY(-1px); }
+    .pl-card.is-dragging { opacity: .5; }
+    .pl-card-name { font-size: .9rem; font-weight: 500; line-height: 1.25; }
+    .pl-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: .72rem; color: #9fbfb1; }
+    .pl-pill { padding: 1px 8px; border-radius: 999px; background: rgba(145, 221, 181, .1); }
+    .pl-pill.hot { background: rgba(249, 115, 22, .2); color: #fdba74; }
+    .pl-pill.prio { background: linear-gradient(90deg, #145c43, #29a87a); color: #fff; }
+    .pl-pill.dnc { background: rgba(185, 28, 28, .35); color: #fecaca; }
+    .pl-empty { color: #567368; font-size: .8rem; text-align: center; padding: 18px 0; border: 1px dashed rgba(145, 221, 181, .15); border-radius: 14px; }
+    .pl-toast { position: fixed; right: 24px; bottom: 24px; padding: 10px 16px; border-radius: 12px; background: #145c43; color: #e7f7d4;
+        box-shadow: 0 0 30px -6px rgba(41, 168, 122, .9); opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 50; }
+    .pl-toast.on { opacity: 1; }
+    .pl-toast.err { background: #7f1d1d; color: #fecaca; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="pl-head">
+        <h1>Pipeline</h1>
+        <nav class="pl-filters" aria-label="Filter by segment">
+            {% for s in segments %}
+            <a href="?{% if s.value %}segment={{ s.value }}{% endif %}" class="pl-filter{% if s.value == segment %} on{% endif %}">{{ s.label }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+    {% if can_change %}<p style="color:#9fbfb1;font-size:.85rem;margin:-6px 0 16px;">Drag a card to another column to move the lead. Click a card to open it.</p>{% endif %}
+
+    <div class="pl-board">
+        {% for col in columns %}
+        <section class="pl-col" data-status="{{ col.value }}" aria-label="{{ col.label }}">
+            <div class="pl-col-head"><h2>{{ col.label }}</h2><span class="pl-count">{{ col.count }}</span></div>
+            <div class="pl-cards">
+                {% for lead in col.leads %}
+                <a href="{% url 'admin:leads_lead_change' lead.id %}" class="pl-card" draggable="{{ can_change|yesno:'true,false' }}" data-id="{{ lead.id }}"
+                   data-url="{% url 'admin:leads_lead_set_status' lead.id %}">
+                    <div class="pl-card-name">{{ lead.name }}</div>
+                    <div class="pl-card-meta">
+                        {% if lead.priority %}<span class="pl-pill prio">P{{ lead.priority }}</span>{% endif %}
+                        {% if lead.segment %}<span class="pl-pill">{{ lead.get_segment_display }}</span>{% endif %}
+                        {% if lead.temperature == "hot" %}<span class="pl-pill hot">Hot</span>{% endif %}
+                        {% if lead.do_not_contact %}<span class="pl-pill dnc">Do not contact</span>{% endif %}
+                        {% if lead.last_contact %}<span>Last contact {{ lead.last_contact|date:"j M" }}</span>{% endif %}
+                    </div>
+                </a>
+                {% empty %}
+                <div class="pl-empty">Nothing here</div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+    </div>
+    <div class="pl-toast" id="pl-toast" role="status" aria-live="polite"></div>
+</div>
+
+{% if can_change %}
+<script>
+(function () {
+    const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+    const toast = document.getElementById('pl-toast');
+    function say(text, err) {
+        toast.textContent = text; toast.classList.toggle('err', !!err); toast.classList.add('on');
+        clearTimeout(say.t); say.t = setTimeout(function () { toast.classList.remove('on'); }, 2200);
+    }
+    function recount() {
+        document.querySelectorAll('.pl-col').forEach(function (col) {
+            const cards = col.querySelectorAll('.pl-card');
+            col.querySelector('.pl-count').textContent = cards.length;
+            let empty = col.querySelector('.pl-empty');
+            if (!cards.length && !empty) {
+                empty = document.createElement('div'); empty.className = 'pl-empty'; empty.textContent = 'Nothing here';
+                col.querySelector('.pl-cards').appendChild(empty);
+            } else if (cards.length && empty) { empty.remove(); }
+        });
+    }
+    let dragged = null;
+    document.querySelectorAll('.pl-card').forEach(function (card) {
+        card.addEventListener('dragstart', function (e) { dragged = card; card.classList.add('is-dragging'); e.dataTransfer.effectAllowed = 'move'; });
+        card.addEventListener('dragend', function () { card.classList.remove('is-dragging'); dragged = null; });
+    });
+    document.querySelectorAll('.pl-col').forEach(function (col) {
+        col.addEventListener('dragover', function (e) { if (dragged) { e.preventDefault(); col.classList.add('is-over'); } });
+        col.addEventListener('dragleave', function () { col.classList.remove('is-over'); });
+        col.addEventListener('drop', function (e) {
+            e.preventDefault(); col.classList.remove('is-over');
+            if (!dragged) return;
+            const card = dragged, from = card.closest('.pl-col');
+            if (from === col) return;
+            col.querySelector('.pl-cards').prepend(card); recount();
+            const body = new URLSearchParams({ status: col.dataset.status });
+            fetch(card.dataset.url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: body, credentials: 'same-origin' })
+                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+                .then(function (data) { say(card.querySelector('.pl-card-name').textContent.trim() + ' moved to ' + data.label); })
+                .catch(function () { from.querySelector('.pl-cards').prepend(card); recount(); say('Could not move that lead. Try again.', true); });
+        });
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

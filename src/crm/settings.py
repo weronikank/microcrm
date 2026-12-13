@@ -251,6 +251,7 @@ UNFOLD = {
                 "collapsible": True,
                 "items": [
                     {"title": "Leads", "icon": "person_add", "link": reverse_lazy("admin:leads_lead_changelist")},
+                    {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("admin:leads_lead_pipeline")},
                     {"title": "Actions", "icon": "task_alt", "link": reverse_lazy("admin:leads_action_changelist")},
                     {
                         "title": "Outreach Messages",

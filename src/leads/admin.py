@@ -9,7 +9,7 @@ from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
-from django.db.models import Count, DateField, Q, QuerySet
+from django.db.models import Count, DateField, F, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
@@ -706,6 +706,16 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
                 name="leads_lead_merge",
             ),
             path(
+                "pipeline/",
+                self.admin_site.admin_view(self.pipeline_view),
+                name="leads_lead_pipeline",
+            ),
+            path(
+                "<int:lead_id>/set-status/",
+                self.admin_site.admin_view(self.set_status_view),
+                name="leads_lead_set_status",
+            ),
+            path(
                 "<int:lead_id>/send-email/",
                 self.admin_site.admin_view(self.send_email_view),
                 name="leads_lead_send_email",
@@ -726,6 +736,49 @@ class LeadAdmin(ModelAdmin, SimpleHistoryAdmin, CityLinkMixin, LeadTypeLinkMixin
             qs = qs.filter(country=country)
         cities = [{"id": c.id, "label": str(c)} for c in qs]
         return JsonResponse({"cities": cities})
+
+    def pipeline_view(self, request: HttpRequest) -> HttpResponse:
+        """Board of leads by pipeline stage; drag a card to move it to another stage."""
+        segment = request.GET.get("segment", "")
+        leads = models.Lead.objects.select_related("lead_type").order_by(F("priority").desc(nulls_last=True), "name")
+        if segment in models.Lead.Segment.values:
+            leads = leads.filter(segment=segment)
+        by_status: dict[str, list[models.Lead]] = {value: [] for value in models.Lead.Status.values}
+        for lead in leads:
+            by_status.setdefault(lead.status, []).append(lead)
+        columns = [
+            {"value": value, "label": label, "leads": by_status.get(value, []), "count": len(by_status.get(value, []))}
+            for value, label in models.Lead.Status.choices
+        ]
+        segments = [{"value": "", "label": "All"}] + [
+            {"value": value, "label": label} for value, label in models.Lead.Segment.choices
+        ]
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Pipeline",
+            "columns": columns,
+            "segments": segments,
+            "segment": segment,
+            "opts": self.model._meta,
+            "has_view_permission": True,
+            "can_change": self.has_change_permission(request),
+        }
+        return render(request, "admin/leads/lead/pipeline.html", context)
+
+    def set_status_view(self, request: HttpRequest, lead_id: int) -> JsonResponse:
+        """Move a lead to another pipeline stage (used by the pipeline board)."""
+        if request.method != "POST":
+            return JsonResponse({"error": "POST only"}, status=405)
+        lead = get_object_or_404(models.Lead, id=lead_id)
+        if not self.has_change_permission(request, lead):
+            raise PermissionDenied
+        status = request.POST.get("status", "")
+        if status not in models.Lead.Status.values:
+            return JsonResponse({"error": "Unknown status"}, status=400)
+        if lead.status != status:
+            lead.status = status
+            lead.save(update_fields=["status", "updated_at"])
+        return JsonResponse({"id": lead.id, "status": lead.status, "label": lead.get_status_display()})
 
     def send_email_view(self, request: HttpRequest, lead_id: int) -> HttpResponse:
         """Custom view for sending email to a lead."""
