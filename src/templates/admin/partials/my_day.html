@@ -43,7 +43,7 @@
                     </linearGradient>
                 </defs>
                 <circle cx="60" cy="60" r="52" class="nova-ring-track"/>
-                <circle cx="60" cy="60" r="52" class="nova-ring-fill" stroke-dasharray="{{ me.week.ring }} 400" transform="rotate(-90 60 60)"/>
+                {% if me.week.percent %}<circle cx="60" cy="60" r="52" class="nova-ring-fill" stroke-dasharray="{{ me.week.ring }} 400" transform="rotate(-90 60 60)"/>{% endif %}
             </svg>
             <div class="nova-ring-num"><span>{{ me.week.percent }}</span><small>%</small></div>
         </div>

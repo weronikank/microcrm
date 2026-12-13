@@ -194,7 +194,7 @@ html.dark #main {
 }
 .nova-hello { position: relative; padding-bottom: 34px; }
 .nova-hello::after {
-  content: ""; position: absolute; left: -4%; right: -4%; bottom: 0; height: 120px; pointer-events: none; z-index: -1;
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; z-index: -1;
   border-radius: 50% 50% 0 0 / 100% 100% 0 0;
   border-top: 1.5px solid rgba(231, 247, 212, 0.55);
   background: radial-gradient(60% 90% at 50% 0%, rgba(41, 168, 122, 0.45), rgba(20, 92, 67, 0.15) 45%, transparent 75%);
