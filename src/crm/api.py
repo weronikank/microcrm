@@ -1,5 +1,7 @@
 """API configuration."""
 
+import secrets
+
 from django.conf import settings
 from django.http import HttpRequest
 from ninja import Schema
@@ -34,7 +36,10 @@ class ApiKeyAuth(APIKeyHeader):
         """
         if settings.DEBUG:
             return True
-        if key == settings.API_KEY:
+        # The fallback key is published in this repo, so it must never work in production.
+        if not key or settings.API_KEY in ("", "dev-api-key"):
+            return None
+        if secrets.compare_digest(key.encode(), settings.API_KEY.encode()):
             return True
         return None
 
@@ -49,7 +54,9 @@ if settings.DEBUG:
 api = NinjaExtraAPI(
     title="MicroCRM API",
     version=settings.VERSION,
-    docs_url="/docs",
+    # Docs and schema are for local development only: in production both URLs are a plain 404.
+    docs_url="/docs" if settings.DEBUG else None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
     auth=[BearerTokenAuth(), ApiKeyAuth()],
     servers=_servers or None,
 )
