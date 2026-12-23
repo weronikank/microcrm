@@ -1,5 +1,9 @@
 """What an anonymous visitor can reach on the API in production."""
 
+import base64
+import hashlib
+import hmac
+import json
 import os
 import subprocess
 import sys
@@ -10,6 +14,7 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from crm.api import ApiKeyAuth, api
+from crm.checks import published_secrets_check
 from leads.models import UserApiToken
 
 pytestmark = pytest.mark.django_db
@@ -95,3 +100,44 @@ def test_stored_hash_cannot_be_used_as_a_token(client: Client, settings: object)
     settings.DEBUG = False  # type: ignore[attr-defined]
     row, _ = UserApiToken.issue(User.objects.create_superuser("w", password="x"), "laptop")  # noqa: S106
     assert client.get("/api/leads/", headers={"Authorization": f"Bearer {row.token_hash}"}).status_code == 401
+
+
+def _jwt(alg: str, claims: dict[str, object], secret: str) -> str:
+    """Forge a JSON Web Token the way jwt.io does."""
+
+    def b64(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    body = ".".join(b64(json.dumps(p, separators=(",", ":")).encode()) for p in ({"alg": alg, "typ": "JWT"}, claims))
+    signature = b"" if alg == "none" else hmac.new(secret.encode(), body.encode(), hashlib.sha256).digest()
+    return f"{body}.{b64(signature)}"
+
+
+@pytest.mark.parametrize("alg", ["HS256", "none"])
+@pytest.mark.parametrize("secret", ["a-string-secret-at-least-256-bits-long", settings.SECRET_KEY])
+def test_forged_admin_jwt_gets_nowhere(client: Client, settings: object, alg: str, secret: str) -> None:
+    """Even one naming a real superuser, and even signed with our own SECRET_KEY."""
+    settings.DEBUG = False  # type: ignore[attr-defined]
+    boss = User.objects.create_superuser("boss", password="x")  # noqa: S106
+    for sub in ("1234567890", str(boss.pk), "boss"):
+        token = _jwt(alg, {"sub": sub, "name": "John Doe", "admin": True, "iat": 1516239022}, secret)
+        bearer = {"Authorization": f"Bearer {token}"}
+        for headers in (bearer, {"X-API-Key": token}):
+            assert client.get("/api/leads/", headers=headers, secure=True).status_code == 401
+            assert client.get("/api/contacts/", headers=headers, secure=True).status_code == 401
+        mcp = client.post("/mcp", {"method": "ping"}, content_type="application/json", headers=bearer, secure=True)
+        assert mcp.status_code == 401
+        client.cookies["sessionid"] = token
+        page = client.get("/admin/leads/lead/", headers=bearer, secure=True)
+        assert page.status_code == 302 and "login" in page["Location"]
+
+
+def test_startup_check_flags_published_secrets_without_printing_them(settings: object) -> None:
+    settings.DEBUG = False  # type: ignore[attr-defined]
+    settings.SECRET_KEY = "dev-secret-key-change-in-production"  # type: ignore[attr-defined]  # noqa: S105
+    settings.SALT_KEY = settings.API_KEY = "private-value"  # type: ignore[attr-defined]
+    found = published_secrets_check(None)
+    assert [m.id for m in found] == ["crm.W001"] and "SECRET_KEY" in found[0].msg
+    assert "dev-secret" not in found[0].msg
+    settings.SECRET_KEY = "another-private-value"  # type: ignore[attr-defined]  # noqa: S105
+    assert [m.id for m in published_secrets_check(None)] == ["crm.I001"]
