@@ -6,9 +6,11 @@ import sys
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.models import User
 from django.test import Client
 
 from crm.api import ApiKeyAuth, api
+from leads.models import UserApiToken
 
 pytestmark = pytest.mark.django_db
 
@@ -54,10 +56,42 @@ def test_docs_and_schema_are_404_in_production() -> None:
         "for p in ('/api/docs', '/api/openapi.json', '/api/'):\n"
         "    r = c.get(p, secure=True); assert r.status_code == 404, (p, r.status_code)\n"
         "    assert b'docs' not in r.content.lower(), p\n"
-        "assert c.get('/api/health', secure=True).status_code == 200\n"
+        "r = c.get('/api/health', secure=True); assert r.status_code == 200\n"
+        "assert 'max-age=31536000' in r['Strict-Transport-Security']\n"
+        "assert c.get('/api/leads/').status_code == 403\n"
     )
     env = {**os.environ, "DEBUG": "False", "DOMAIN": "testserver", "DJANGO_SETTINGS_MODULE": "crm.settings"}
     done = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True, check=False
     )
     assert done.returncode == 0, done.stderr
+
+
+def test_valid_token_and_key_are_refused_over_plain_http(client: Client, settings: object) -> None:
+    settings.DEBUG = False  # type: ignore[attr-defined]
+    settings.API_REQUIRE_HTTPS = True  # type: ignore[attr-defined]
+    settings.API_KEY = "a-real-key"  # type: ignore[attr-defined]
+    user = User.objects.create_superuser("wer", password="x")  # noqa: S106
+    _, token = UserApiToken.issue(user, "laptop")
+    ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+
+    for auth in ({"Authorization": f"Bearer {token}"}, {"X-API-Key": "a-real-key"}):
+        assert client.get("/api/leads/", headers=auth).status_code == 403
+        assert client.get("/api/leads/", headers=auth, secure=True).status_code == 200
+    bearer = {"Authorization": f"Bearer {token}"}
+    for path in ("/mcp", "/mcp/"):
+        assert client.post(path, ping, content_type="application/json", headers=bearer).status_code == 403
+        assert client.post(path, ping, content_type="application/json", headers=bearer, secure=True).status_code == 200
+    assert client.get("/api/health").status_code == 200
+
+
+def test_token_is_stored_only_as_a_hash() -> None:
+    row, token = UserApiToken.issue(User.objects.create_user("w"), "laptop")
+    assert token not in [str(v) for v in UserApiToken.objects.filter(pk=row.pk).values().get().values()]
+    assert row.token_hash == UserApiToken.hash_token(token)
+
+
+def test_stored_hash_cannot_be_used_as_a_token(client: Client, settings: object) -> None:
+    settings.DEBUG = False  # type: ignore[attr-defined]
+    row, _ = UserApiToken.issue(User.objects.create_superuser("w", password="x"), "laptop")  # noqa: S106
+    assert client.get("/api/leads/", headers={"Authorization": f"Bearer {row.token_hash}"}).status_code == 401

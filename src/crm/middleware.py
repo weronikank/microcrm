@@ -3,11 +3,35 @@
 import re
 import typing as t
 
-from django.http import HttpRequest, HttpResponse
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse, JsonResponse
 
 # Token-authenticated draft sends talk to Gmail, so they must not run inside ATOMIC_REQUESTS: the service commits
 # in short transactions around the Gmail call (see leads.service.send_draft_as_user).
 _NON_ATOMIC = re.compile(r"^/api/email-drafts/(send|\d+/send)/?$")
+
+# Everything that accepts a token or API key. The health check takes neither and may be polled internally over http.
+_TOKEN_PATHS = re.compile(r"^/(api|mcp)(/|$)")
+_HEALTH = "/api/health"
+
+
+class RequireHttpsForTokensMiddleware:
+    """Refuse API and MCP requests sent over plain http, so a token is never accepted unencrypted."""
+
+    def __init__(self, get_response: t.Callable[[HttpRequest], HttpResponse]) -> None:
+        """Store the next handler."""
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        """Answer 403 to insecure API/MCP requests; pass everything else through."""
+        if (
+            settings.API_REQUIRE_HTTPS
+            and not request.is_secure()
+            and _TOKEN_PATHS.match(request.path)
+            and request.path != _HEALTH
+        ):
+            return JsonResponse({"detail": "HTTPS is required."}, status=403)
+        return self.get_response(request)
 
 
 class NonAtomicSendMiddleware:

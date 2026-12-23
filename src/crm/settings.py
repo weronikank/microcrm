@@ -29,6 +29,11 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SECURE = True
+    # Browsers that have visited once refuse plain http for this host for a year
+    SECURE_HSTS_SECONDS = 31_536_000
+
+# Refuse API and MCP calls that did not arrive over https, before any token or key is looked at
+API_REQUIRE_HTTPS = not DEBUG
 
 SITE_ID = 1
 SITE_NAME = config("SITE_NAME", default="Micro CRM")
@@ -63,6 +68,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "crm.middleware.RequireHttpsForTokensMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
